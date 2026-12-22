@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard,
   Briefcase,
+  ClipboardList,
   Users,
   LogOut, 
   ChevronDown,
@@ -86,9 +87,9 @@ export function AdminNavbar() {
 
   return (
     <header className="sticky top-0 z-[60] bg-white border-b border-brandBorder shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 flex items-center justify-between gap-2 py-2">
         {/* Left: Brand Identity & Active Page */}
-        <div className="flex items-center gap-6">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 md:gap-6">
           <Link href="/admin/dashboard" className="flex items-center gap-3 group">
             <Logo asLink={false} size="sm" />
             <div className="h-5 w-px bg-brandBorder hidden sm:block" />
@@ -98,7 +99,7 @@ export function AdminNavbar() {
           </Link>
 
           {/* Navigation Items (Only Implemented Active Modules) */}
-          <nav className="flex items-center gap-1 sm:gap-2">
+          <nav aria-label="Admin navigation" className="flex flex-wrap items-center gap-1 sm:gap-2">
             <Link
               href="/admin/dashboard"
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
@@ -129,6 +130,14 @@ export function AdminNavbar() {
             >
               <Briefcase className="h-4 w-4" aria-hidden="true" />
               <span>Jobs</span>
+            </Link>
+            <Link
+              href="/admin/applications"
+              aria-current={pathname.startsWith('/admin/applications') ? 'page' : undefined}
+              className={"flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors " + (pathname.startsWith('/admin/applications') ? 'bg-softblue-100 text-primary' : 'text-brandText-secondary hover:bg-slate-100')}
+            >
+              <ClipboardList className="h-4 w-4" aria-hidden="true" />
+              <span>Applications</span>
             </Link>
           </nav>
         </div>

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { APPLICANT_HOME, applicantAuthLink } from '../applications/apply-path';
 import {
   Eye,
   EyeOff,
@@ -16,7 +17,7 @@ import Logo from '../../../components/common/Logo';
 import { applicantAuth, applicantAuthError } from './applicantAuth.client';
 import { isApplicantEmail } from './applicantAuth.shared';
 
-export default function LoginPage() {
+export default function LoginPage({ nextPath }: { nextPath?: string }) {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -56,7 +57,7 @@ export default function LoginPage() {
 
     try {
       await applicantAuth.login(formData.email, formData.password);
-      window.location.assign('/applicant/dashboard');
+      window.location.replace(nextPath || APPLICANT_HOME);
     } catch (error) {
       setSubmitError(applicantAuthError(error));
       setIsSubmitting(false);
@@ -216,7 +217,7 @@ export default function LoginPage() {
           <div className="mt-6 pt-6 border-t border-brandBorder text-center">
             <p className="text-xs text-brandText-secondary">
               Don&apos;t have a candidate account yet?{' '}
-              <Link href="/register" className="font-bold text-primary hover:text-electric transition-colors">
+              <Link href={applicantAuthLink("/register", nextPath)} className="font-bold text-primary hover:text-electric transition-colors">
                 Register as an Applicant
               </Link>
             </p>

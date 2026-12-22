@@ -97,7 +97,7 @@ export function AdminSidebar({ isMobileOpen = false, onMobileClose }: AdminSideb
       items: [
         { label: 'Job Postings', href: '/admin/jobs', icon: Briefcase },
         { label: 'Applicant Directory', href: '/admin/applicants', icon: UserCheck },
-        { label: 'Applications Pipeline', href: '/admin/applications', icon: GitPullRequest },
+        { label: 'Applications', href: '/admin/applications', icon: GitPullRequest },
         { label: 'Interview Schedules', href: '/admin/interviews', icon: CalendarDays },
         { label: 'Offer Letters', href: '/admin/offers', icon: FileBadge },
       ],

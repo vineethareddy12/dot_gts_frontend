@@ -75,3 +75,16 @@ export async function getApplicantForDashboard(cookie?: string) {
     return { status: 'unavailable' } as const;
   }
 }
+
+export async function applicantResourceUpstream(path: string, opts: { method: string; cookie: string; origin?: string; body?: string }) {
+  if (!COOKIE_VALUE.test(opts.cookie) || !/^\/(?:profile|documents|applications)(?:[/?]|$)/.test(path)) {
+    throw new Error('Invalid applicant resource');
+  }
+  const headers = new Headers({ Accept: 'application/json' });
+  headers.set('Cookie', APPLICANT_COOKIE + '=' + opts.cookie);
+  if (opts.origin) headers.set('Origin', opts.origin);
+  if (opts.body !== undefined) headers.set('Content-Type', 'application/json');
+  return fetch(backendBase() + '/applicant' + path, {
+    method: opts.method, headers, body: opts.body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
+  });
+}

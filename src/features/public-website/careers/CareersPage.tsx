@@ -10,11 +10,11 @@ import {
   Users, 
   Code, 
   ChevronRight, 
-  ExternalLink 
+  ArrowUpRight
 } from 'lucide-react';
 import { usePublicJobs } from '../jobs/services/usePublicJobs';
 import { COMPANY_AUTHENTIC_IMAGES } from '../../../data/companyGalleryData';
-import { JOB_APPLICATION_FORM_URL } from '../../../config/integrations';
+import { applyPath } from '@/features/applicant-portal/applications/apply-path';
 import ContactCTA from '../home/components/ContactCTA';
 import PageSEO from '../../../components/common/PageSEO';
 import ScrollReveal from '../../../components/motion/ScrollReveal';
@@ -95,15 +95,13 @@ export default function CareersPage() {
               </p>
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 {status === 'ready' && openJobs.length > 0 && (
-                <a
-                  href={JOB_APPLICATION_FORM_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link prefetch={false}
+                  href="/jobs"
                   className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider bg-primary hover:bg-electric text-white shadow-glow transition-all duration-300 hover:scale-[1.02]"
                 >
-                  <span>Apply on external form</span>
-                  <ExternalLink className="w-4 h-4" />
-                </a>
+                  <span>View open jobs</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </Link>
                 )}
                 <Link
                   href="/jobs"
@@ -219,15 +217,13 @@ export default function CareersPage() {
                         {step.desc}
                       </p>
                       {step.step === "01" && status === "ready" && openJobs.length > 0 && (
-                        <a
-                          href={JOB_APPLICATION_FORM_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <Link prefetch={false}
+                          href="/jobs"
                           className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-electric transition-colors"
                         >
-                          <span>Open Application Form</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
+                          <span>View open jobs</span>
+                          <ArrowUpRight className="w-3 h-3" />
+                        </Link>
                       )}
                     </div>
                   </div>
@@ -306,15 +302,13 @@ export default function CareersPage() {
                       <span>Details</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </Link>
-                    <a
-                      href={JOB_APPLICATION_FORM_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <Link prefetch={false}
+                      href={applyPath(job.slug)}
                       className="text-xs font-bold text-white bg-primary hover:bg-primary-hover px-3 py-1.5 rounded-lg inline-flex items-center gap-1 shadow-xs transition-all"
                     >
-                      <span>Apply on external form</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+                      <span>Apply Now</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </Link>
                   </div>
                 </div>
               </ScrollReveal>

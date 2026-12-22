@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { applicantAuthLink } from '../applications/apply-path';
 import { 
   Eye, 
   EyeOff, 
@@ -15,7 +16,7 @@ import Logo from '../../../components/common/Logo';
 import { applicantAuth, applicantAuthError } from './applicantAuth.client';
 import { isApplicantEmail, validateNewApplicantPassword } from './applicantAuth.shared';
 
-export default function RegisterPage() {
+export default function RegisterPage({ nextPath }: { nextPath?: string }) {
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -117,7 +118,7 @@ export default function RegisterPage() {
               </p>
               <div className="pt-4">
                 <Link
-                  href="/login"
+                  href={applicantAuthLink("/login", nextPath)}
                   className="inline-flex items-center justify-center px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider"
                 >
                   Proceed to Sign In
@@ -284,7 +285,7 @@ export default function RegisterPage() {
           <div className="mt-6 pt-6 border-t border-brandBorder text-center">
             <p className="text-xs text-brandText-secondary">
               Already registered?{' '}
-              <Link href="/login" className="font-bold text-primary hover:text-electric transition-colors">
+              <Link href={applicantAuthLink("/login", nextPath)} className="font-bold text-primary hover:text-electric transition-colors">
                 Sign in to your account
               </Link>
             </p>

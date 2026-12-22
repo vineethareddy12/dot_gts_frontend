@@ -1,0 +1,95 @@
+import type { PageMeta } from '../components/AdminPager';
+import { apiClient } from '@/services/api/apiClient';
+
+export const applicationStatuses = ['SUBMITTED', 'UNDER_REVIEW', 'SHORTLISTED', 'REJECTED'] as const;
+export type ApplicationStatus = typeof applicationStatuses[number];
+export const statusLabels: Record<ApplicationStatus, string> = {
+  SUBMITTED: 'Submitted',
+  UNDER_REVIEW: 'Under Review',
+  SHORTLISTED: 'Shortlisted',
+  REJECTED: 'Rejected',
+};
+
+export interface ApplicationSummary {
+  id: string;
+  reference: string;
+  status: ApplicationStatus;
+  jobId: string;
+  jobTitle: string;
+  fullName: string;
+  email: string;
+  submittedAt: string;
+  updatedAt: string;
+}
+
+export interface SubmittedProfile {
+  fullName: string;
+  email: string;
+  phone?: string | null;
+  education?: string | null;
+  skills?: string[] | null;
+  experienceYears?: number | null;
+  location?: string | null;
+}
+
+export interface SubmittedDocument {
+  id: string;
+  kind: 'RESUME' | 'CERTIFICATE';
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+export interface InternalNote {
+  id: string;
+  text: string;
+  actorName?: string | null;
+  createdAt: string;
+}
+export interface ReviewHistory {
+  id: string;
+  fromStatus: ApplicationStatus | null;
+  toStatus: ApplicationStatus;
+  actorName?: string | null;
+  createdAt: string;
+}
+export interface ApplicationDetail extends ApplicationSummary {
+  profile: SubmittedProfile;
+  documents: SubmittedDocument[];
+  notes: InternalNote[];
+  history: ReviewHistory[];
+  nextStatuses: ApplicationStatus[];
+}
+export interface ApplicationsFilter {
+  status?: ApplicationStatus | '';
+  jobId?: string;
+  search?: string;
+  page: number;
+}
+type Payload<T> = { success: boolean; data: T };
+export type ApplicationsPage<T> = Payload<T[]> & { pagination: PageMeta };
+
+const base = '/admin/applications';
+const path = (id: string) => base + '/' + encodeURIComponent(id);
+const pageQuery = (page: number) => new URLSearchParams({ page: String(page), pageSize: '10' });
+const reads = (signal?: AbortSignal): RequestInit => ({ cache: 'no-store', signal });
+export const adminApplications = {
+  list: ({ status, jobId, search, page }: ApplicationsFilter, signal?: AbortSignal) => {
+    const params = pageQuery(page);
+    if (status) params.set('status', status);
+    if (jobId) params.set('jobId', jobId);
+    if (search?.trim()) params.set('search', search.trim());
+    return apiClient.get<ApplicationsPage<ApplicationSummary>>(base + '?' + params, reads(signal));
+  },
+  get: (id: string, signal?: AbortSignal) => apiClient.get<Payload<ApplicationDetail>>(path(id), reads(signal)),
+  updateStatus: (id: string, status: ApplicationStatus) =>
+    apiClient.patch<Payload<ApplicationDetail>>(path(id) + '/status', { status }),
+  addNote: (id: string, text: string) => apiClient.post<Payload<InternalNote>>(path(id) + '/notes', { text }),
+  notes: (id: string, page: number, signal?: AbortSignal) =>
+    apiClient.get<ApplicationsPage<InternalNote>>(path(id) + '/notes?' + pageQuery(page), reads(signal)),
+  history: (id: string, page: number, signal?: AbortSignal) =>
+    apiClient.get<ApplicationsPage<ReviewHistory>>(path(id) + '/history?' + pageQuery(page), reads(signal)),
+  download: (id: string, documentId: string, signal?: AbortSignal) => apiClient.getBlob(
+    path(id) + '/documents/' + encodeURIComponent(documentId) + '/download', reads(signal),
+  ),
+};

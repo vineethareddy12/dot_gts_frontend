@@ -10,10 +10,10 @@ import {
   CheckCircle2, 
   Lock, 
   LogIn, 
-  ExternalLink 
+  ArrowUpRight
 } from 'lucide-react';
 import type { PublicJob } from './services/publicJobs.service';
-import { JOB_APPLICATION_FORM_URL } from '../../../config/integrations';
+import { applyPath } from '@/features/applicant-portal/applications/apply-path';
 import PageSEO from '../../../components/common/PageSEO';
 
 export default function JobDetailsPage({ job }: { job: PublicJob }) {
@@ -84,15 +84,13 @@ export default function JobDetailsPage({ job }: { job: PublicJob }) {
             {/* Quick Action */}
             <div className="flex-shrink-0">
               {isOpen ? (
-                <a
-                  href={JOB_APPLICATION_FORM_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link prefetch={false}
+                  href={applyPath(job.slug)}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl text-sm font-bold uppercase tracking-wider bg-primary hover:bg-electric text-white shadow-glow transition-all duration-300 hover:scale-[1.02]"
                 >
-                  <span>Apply on external form</span>
-                  <ExternalLink className="w-4 h-4" />
-                </a>
+                  <span>Apply Now</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </Link>
               ) : (
                 <button
                   disabled
@@ -102,6 +100,7 @@ export default function JobDetailsPage({ job }: { job: PublicJob }) {
                   <span>Listing Closed</span>
                 </button>
               )}
+              {isOpen && <p className="mt-3 max-w-xs text-xs text-slate-300">Sign in with an applicant account, complete the required profile fields, and choose a PDF résumé before submitting. Certificates are optional.</p>}
             </div>
           </div>
 
@@ -181,15 +180,13 @@ export default function JobDetailsPage({ job }: { job: PublicJob }) {
                   <p className="text-xs text-brandText-secondary mt-1">Submit your details via the official job application form.</p>
                 </div>
                 {isOpen ? (
-                  <a
-                    href={JOB_APPLICATION_FORM_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link prefetch={false}
+                    href={applyPath(job.slug)}
                     className="px-8 py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-primary hover:bg-primary-hover text-white shadow-sm transition-all flex-shrink-0 inline-flex items-center justify-center gap-2"
                   >
-                    <span>Apply on external form</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                    <span>Apply Now</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
                 ) : (
                   <span className="text-xs font-semibold text-slate-400">Applications Closed</span>
                 )}
@@ -239,15 +236,13 @@ export default function JobDetailsPage({ job }: { job: PublicJob }) {
 
                   <div className="pt-4 border-t border-brandBorder">
                     {isOpen ? (
-                      <a
-                        href={JOB_APPLICATION_FORM_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <Link prefetch={false}
+                        href={applyPath(job.slug)}
                         className="w-full py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-primary hover:bg-primary-hover text-white shadow-sm transition-all text-center inline-flex items-center justify-center gap-2"
                       >
-                        <span>Apply on external form</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                        <span>Apply Now</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </Link>
                     ) : (
                       <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 text-center font-medium">
                         This position has expired.

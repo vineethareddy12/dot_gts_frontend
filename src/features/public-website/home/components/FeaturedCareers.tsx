@@ -8,10 +8,10 @@ import {
   Clock,
   ArrowRight,
   ChevronRight,
-  ExternalLink
+  ArrowUpRight
 } from 'lucide-react';
 import { usePublicJobs } from '../../jobs/services/usePublicJobs';
-import { JOB_APPLICATION_FORM_URL } from '../../../../config/integrations';
+import { applyPath } from '@/features/applicant-portal/applications/apply-path';
 import ScrollReveal from '../../../../components/motion/ScrollReveal';
 
 export default function FeaturedCareers() {
@@ -113,15 +113,13 @@ export default function FeaturedCareers() {
                     <span>View Role</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </Link>
-                  <a
-                    href={JOB_APPLICATION_FORM_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link prefetch={false}
+                    href={applyPath(job.slug)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-primary hover:bg-primary-hover text-white transition-all shadow-xs"
                   >
-                    <span>Apply on external form</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
+                    <span>Apply Now</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </Link>
                 </div>
               </div>
             </ScrollReveal>

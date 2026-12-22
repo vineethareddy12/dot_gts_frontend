@@ -25,7 +25,8 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
 
 async function request<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  responseType: 'json' | 'blob' = 'json',
 ): Promise<T> {
   const url = `${BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
@@ -84,7 +85,7 @@ async function request<T>(
     }
 
     // Handle Blob/Stream downloads
-    if (options.headers && (options.headers as Record<string, string>)['Accept'] === 'application/pdf') {
+    if (responseType === 'blob' || (options.headers && (options.headers as Record<string, string>)['Accept'] === 'application/pdf')) {
       return (await response.blob()) as unknown as T;
     }
 
@@ -103,6 +104,9 @@ async function request<T>(
 export const apiClient = {
   get: <T>(endpoint: string, options?: RequestInit) => 
     request<T>(endpoint, { method: 'GET', ...options }),
+
+  getBlob: (endpoint: string, options?: RequestInit) =>
+    request<Blob>(endpoint, { method: 'GET', ...options }, 'blob'),
 
   post: <T>(endpoint: string, body?: unknown, options?: RequestInit) =>
     request<T>(endpoint, {

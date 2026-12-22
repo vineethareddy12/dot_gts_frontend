@@ -1,3 +1,4 @@
+import { applicantReturnPath } from '@/features/applicant-portal/applications/apply-path';
 import { Metadata } from 'next';
 import LoginPage from '@/features/applicant-portal/auth/LoginPage';
 import { constructMetadata } from '@/lib/seo';
@@ -9,6 +10,6 @@ export const metadata: Metadata = constructMetadata({
   noIndex: true,
 });
 
-export default function Page() {
-  return <LoginPage />;
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string|string[] }> }) {
+  return <LoginPage nextPath={applicantReturnPath((await searchParams).next)} />;
 }

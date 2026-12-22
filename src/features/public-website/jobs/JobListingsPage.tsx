@@ -12,11 +12,11 @@ import {
   CheckCircle,
   XCircle,
   ChevronRight,
-  ExternalLink
+  ArrowUpRight
 } from 'lucide-react';
 import { usePublicJobs, usePublicJobFacets } from './services/usePublicJobs';
 import { PUBLIC_JOB_PAGE_SIZE } from './services/publicJobs.service';
-import { JOB_APPLICATION_FORM_URL } from '../../../config/integrations';
+import { applyPath } from '@/features/applicant-portal/applications/apply-path';
 import PageSEO from '../../../components/common/PageSEO';
 import ScrollReveal from '../../../components/motion/ScrollReveal';
 
@@ -271,15 +271,13 @@ export default function JobListingsPage() {
                           <span>View Details</span>
                           <ChevronRight className="w-3.5 h-3.5" />
                         </Link>
-                        <a
-                          href={JOB_APPLICATION_FORM_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <Link prefetch={false}
+                          href={applyPath(job.slug)}
                           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-primary hover:bg-primary-hover text-white transition-all shadow-xs"
                         >
-                          <span>Apply on external form</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
+                          <span>Apply Now</span>
+                          <ArrowUpRight className="w-3 h-3" />
+                        </Link>
                       </div>
                     </div>
                   </ScrollReveal>
