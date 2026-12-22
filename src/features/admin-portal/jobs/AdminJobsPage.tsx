@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { ArrowUpRight, Briefcase, CheckCircle2, Clock3, FileText, MapPin, Plus, Search } from 'lucide-react';
 import { adminJobs, type AdminJob, type JobFields } from './adminJobs.service';
 import { useAdminAuth } from '@/features/admin-portal/auth/context/AdminAuthContext';
 
@@ -36,6 +37,18 @@ const toFields = (editor: Editor): JobFields => ({
 const displayStatus = (job: AdminJob) => job.isExpired ? 'Expired' : job.status === 'open'
   ? 'Published' : job.status === 'draft' ? 'Draft' : 'Closed';
 
+const statusStyles: Record<string, string> = {
+  Published: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+  Draft: 'bg-amber-50 text-amber-900 ring-amber-200',
+  Expired: 'bg-rose-50 text-rose-800 ring-rose-200',
+  Closed: 'bg-slate-100 text-slate-700 ring-slate-200',
+};
+const filters = [
+  { name: 'All', label: 'All postings', icon: Briefcase, tone: 'bg-blue-50 text-blue-700' },
+  { name: 'Draft', label: 'Drafts', icon: FileText, tone: 'bg-amber-50 text-amber-800' },
+  { name: 'Published', label: 'Published', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-800' },
+  { name: 'Closed', label: 'Closed', icon: Clock3, tone: 'bg-slate-100 text-slate-700' },
+];
 const inputClass = 'block w-full rounded-xl border border-brandBorder bg-white px-3 py-2 text-sm text-navy-950 focus:ring-2 focus:ring-primary';
 const outline = 'rounded-xl border border-brandBorder bg-white px-4 py-2 text-sm font-semibold text-navy-950 hover:border-primary disabled:opacity-50';
 const primary = 'rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50';
@@ -116,21 +129,39 @@ export default function AdminJobsPage() {
   const count = (name: string) => jobs.filter((job) => displayStatus(job) === name).length;
 
   return <div className="space-y-6">
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-widest text-primary">Recruitment</p>
-        <h1 className="text-3xl font-bold text-navy-950">Job Postings</h1>
-        <p className="mt-1 text-sm text-slate-600">Create and preview vacancies before publishing them to Careers.</p>
+    <header className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#0b2146] px-6 py-8 text-white shadow-lg sm:px-10 sm:py-10">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,#2356a3,transparent_68%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-24 -z-10 h-72 w-72 rounded-full border border-white/15 shadow-[0_0_0_36px_rgba(255,255,255,0.04),0_0_0_72px_rgba(255,255,255,0.025)]" />
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-blue-100"><Briefcase size={14} aria-hidden="true" /> Recruitment</p>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Job Postings</h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-blue-100">Create a draft, preview what candidates will see, and publish it to your Careers page when it’s ready.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/careers" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">Careers page <ArrowUpRight size={15} aria-hidden="true" /></Link>
+          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#0b2146] shadow-sm hover:bg-blue-50 disabled:opacity-50" disabled={busy} onClick={newDraft}><Plus size={17} aria-hidden="true" /> Create Job</button>
+        </div>
       </div>
-      <button type="button" className={primary} disabled={busy} onClick={newDraft}>Create Job</button>
     </header>
+
+    {mode === 'closed' && <div className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Posting status shortcuts">
+      {filters.map(({ name, label, icon: Icon, tone }) => <button key={name} type="button" aria-pressed={filter === name}
+        onClick={() => setFilter(name)} className={`rounded-2xl border bg-white p-4 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
+        <span className={`mb-3 inline-flex rounded-lg p-2 ${tone}`}><Icon size={17} aria-hidden="true" /></span>
+        <span className="block text-2xl font-bold tabular-nums text-navy-950">{listState === 'ready' ? (name === 'All' ? jobs.length : count(name)) : '—'}</span>
+        <span className="mt-0.5 block text-sm font-medium text-slate-600">{label}</span>
+      </button>)}
+    </div>}
 
     {alert && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{alert}</p>}
     {notice && <p role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
 
-    {mode === 'edit' && <section className="rounded-2xl border border-brandBorder bg-white p-5" aria-labelledby="editor-title">
-      <h2 id="editor-title" className="mb-4 text-xl font-bold text-navy-950">{active ? 'Edit vacancy' : 'Create a job draft'}</h2>
-      <form className="grid gap-4 md:grid-cols-2" onSubmit={save}>
+    {mode === 'edit' && <section className="rounded-2xl border border-brandBorder bg-white p-5 shadow-sm sm:p-7" aria-labelledby="editor-title">
+      <div className="mb-6 border-b border-brandBorder pb-4"><p className="text-xs font-bold uppercase tracking-wider text-primary">{active ? 'Editor' : 'Private draft'}</p><h2 id="editor-title" className="mt-1 text-2xl font-bold text-navy-950">{active ? 'Edit vacancy' : 'Create a job draft'}</h2><p className="mt-1 text-sm text-slate-600">Fill in the role details and review the preview before publishing.</p></div>
+      <form className="space-y-6" onSubmit={save}>
+        <fieldset className="grid min-w-0 gap-4 rounded-2xl border border-brandBorder bg-slate-50/60 p-4 md:grid-cols-2 sm:p-5">
+          <legend className="px-2 text-sm font-bold text-navy-950">01 · Role details</legend>
         {([
           ['title', 'Job title', 150], ['department', 'Department', 100],
           ['location', 'Location', 100], ['experience', 'Experience', 60],
@@ -157,34 +188,47 @@ export default function AdminJobsPage() {
         <label className="space-y-1 text-sm font-semibold"><span>Salary range (optional)</span>
           <input className={inputClass} maxLength={80} value={editor.salaryRange} onChange={(e) => setField('salaryRange', e.target.value)} />
         </label>
-        <label className="flex items-center gap-2 text-sm font-semibold">
+        <label className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-950">
           <input type="checkbox" checked={editor.isFeatured} onChange={(e) => setField('isFeatured', e.target.checked)} />
           Feature on the homepage after publishing
         </label>
-        <label className="space-y-1 text-sm font-semibold md:col-span-2"><span>Job summary *</span>
+        </fieldset>
+        <fieldset className="grid min-w-0 gap-4 rounded-2xl border border-brandBorder p-4 sm:p-5">
+          <legend className="px-2 text-sm font-bold text-navy-950">02 · Public job description</legend>
+        <label className="space-y-1 text-sm font-semibold"><span>Job summary *</span>
           <textarea className={inputClass} required rows={4} maxLength={6000} value={editor.summary} onChange={(e) => setField('summary', e.target.value)} />
         </label>
         {([
           ['responsibilities', 'Responsibilities'], ['qualifications', 'Qualifications'],
           ['technicalSkills', 'Technical skills'],
-        ] as const).map(([key, label]) => <label key={key} className="space-y-1 text-sm font-semibold md:col-span-2">
+        ] as const).map(([key, label]) => <label key={key} className="space-y-1 text-sm font-semibold">
           <span>{label} (one per line)</span>
           <textarea className={inputClass} rows={3} value={editor[key]} onChange={(e) => setField(key, e.target.value)} />
         </label>)}
-        <div className="flex flex-wrap gap-2 md:col-span-2">
+        </fieldset>
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-brandBorder pt-4">
           <button className={primary} type="submit" disabled={busy}>{busy ? 'Saving…' : active ? 'Save changes' : 'Save draft'}</button>
           <button type="button" className={outline} disabled={busy} onClick={() => setMode(active ? 'preview' : 'closed')}>Cancel</button>
         </div>
       </form>
     </section>}
 
-    {mode === 'preview' && active && <section className="rounded-2xl border border-brandBorder bg-white p-5" aria-labelledby="preview-title">
-      <p className="text-xs font-bold uppercase tracking-widest text-primary">Admin preview · {displayStatus(active)}</p>
-      <h2 id="preview-title" className="mt-2 text-2xl font-bold text-navy-950">{active.title}</h2>
-      <p className="mt-1 text-sm text-slate-600">{active.department} · {active.location} · {active.workMode} · {active.employmentType}</p>
-      <p className="mt-1 text-sm text-slate-600">Experience: {active.experience} · Openings: {active.openings} · Deadline: {active.deadline ?? 'None'}</p>
-      {active.salaryRange && <p className="mt-1 text-sm text-slate-600">Salary: {active.salaryRange}</p>}
-      <p className="mt-3 whitespace-pre-wrap text-sm">{active.summary}</p>
+    {mode === 'preview' && active && <section className="rounded-2xl border border-brandBorder bg-white p-5 shadow-sm sm:p-7" aria-labelledby="preview-title">
+      <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="mr-1 text-xs font-bold uppercase tracking-wider text-primary">Admin preview</p>
+          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${statusStyles[displayStatus(active)]}`}>{displayStatus(active)}</span>
+          {active.isFeatured && <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-blue-800">Featured</span>}
+        </div>
+        <h2 id="preview-title" className="mt-3 break-words text-2xl font-bold text-navy-950 sm:text-3xl">{active.title}</h2>
+        <p className="mt-2 break-words text-sm font-medium text-slate-700">{active.department} · {active.location} · {active.workMode} · {active.employmentType}</p>
+      </div>
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {([['Experience', active.experience], ['Openings', active.openings], ['Deadline (India)', active.deadline ?? 'None'], ['Salary', active.salaryRange ?? 'Not specified']] as const).map(([label, value]) =>
+          <div key={label} className="min-w-0 rounded-xl border border-brandBorder px-3 py-2.5"><dt className="text-xs font-semibold text-slate-600">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-navy-950">{value}</dd></div>)}
+      </dl>
+      <h3 className="mt-6 text-base font-bold text-navy-950">Job summary</h3>
+      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{active.summary}</p>
       {([
         ['Responsibilities', active.responsibilities], ['Qualifications', active.qualifications],
         ['Technical skills', active.technicalSkills],
@@ -201,10 +245,11 @@ export default function AdminJobsPage() {
       </div>
     </section>}
 
-    <section className="overflow-hidden rounded-2xl border border-brandBorder bg-white" aria-label="Vacancy list">
-      <div className="flex flex-wrap items-end gap-3 border-b border-brandBorder p-4">
+    {mode === 'closed' && <section className="overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-sm" aria-label="Vacancy list">
+      <div className="px-5 pt-5"><h2 className="text-lg font-bold text-navy-950">Vacancy list</h2><p className="mt-0.5 text-sm text-slate-600">Find a posting or open it to manage its visibility.</p></div>
+      <div className="flex flex-wrap items-end gap-3 border-b border-brandBorder p-5">
         <label className="flex-1 min-w-52 space-y-1 text-sm font-semibold"><span>Search jobs</span>
-          <input className={inputClass} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title, department, or location" />
+          <span className="relative block"><Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500" /><input className={`${inputClass} pl-9`} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title, department, or location" /></span>
         </label>
         <label className="space-y-1 text-sm font-semibold"><span>Visibility</span>
           <select className={inputClass} value={filter} onChange={(event) => setFilter(event.target.value)}>
@@ -215,25 +260,30 @@ export default function AdminJobsPage() {
       </div>
       {listState === 'loading' && <p role="status" className="p-5 text-sm text-slate-600">Loading vacancies…</p>}
       {listState === 'error' && <div role="alert" className="p-5 text-sm">Couldn’t load vacancies. <button className="text-primary underline" type="button" onClick={() => setRefreshCount((n) => n + 1)}>Try again</button></div>}
-      {listState === 'ready' && !matching.length && <p className="p-5 text-sm text-slate-600">{jobs.length ? 'No jobs match these filters.' : 'No jobs yet. Create a draft to get started.'}</p>}
+      {listState === 'ready' && !matching.length && <div className="flex flex-col items-center px-5 py-12 text-center sm:py-16">
+        <span className="rounded-2xl bg-blue-50 p-4 text-blue-700"><Briefcase size={24} aria-hidden="true" /></span>
+        <h3 className="mt-4 text-lg font-bold text-navy-950">{jobs.length ? 'No matching jobs' : 'No job postings yet'}</h3>
+        <p className="mt-1 max-w-sm text-sm text-slate-600">{jobs.length ? 'Clear the filters or try a different search.' : 'Start with a private draft. Candidates won’t see it until you publish.'}</p>
+        {jobs.length ? <button type="button" className={`${outline} mt-5`} onClick={() => { setFilter('All'); setSearch(''); }}>Clear filters</button> : <button type="button" className={`${primary} mt-5`} onClick={newDraft} disabled={busy}>Create first job</button>}
+      </div>}
       {listState === 'ready' && matching.length > 0 && <div className="overflow-x-auto">
-        <table className="w-full min-w-[660px] text-left text-sm">
-          <thead className="bg-slate-50 text-slate-600"><tr>
+        <table className="w-full md:min-w-[660px] text-left text-sm">
+          <thead className="hidden bg-slate-50 text-slate-600 md:table-header-group"><tr>
             <th className="p-3">Vacancy</th><th className="p-3">Location</th><th className="p-3">Status</th>
             <th className="p-3">Deadline</th><th className="p-3">Actions</th>
           </tr></thead>
-          <tbody className="divide-y divide-slate-100">{matching.map((job) => <tr key={job.id}>
-            <td className="p-3"><p className="font-bold text-navy-950">{job.title}</p><p className="text-xs text-slate-600">{job.department} · {job.employmentType}</p></td>
-            <td className="p-3">{job.location}<br/><span className="text-xs text-slate-600">{job.workMode}</span></td>
-            <td className="p-3 font-semibold">{displayStatus(job)}{job.isFeatured && <div className="text-xs text-slate-600">Featured</div>}</td>
-            <td className="p-3 whitespace-nowrap">{job.deadline ?? 'None'}</td>
-            <td className="p-3"><div className="flex gap-2">
+          <tbody className="divide-y divide-slate-100">{matching.map((job) => <tr key={job.id} className="grid grid-cols-2 gap-x-2 p-3 md:table-row md:p-0">
+            <td className="col-span-2 min-w-0 p-2 md:p-3"><p className="break-words font-bold text-navy-950">{job.title}</p><p className="text-xs text-slate-600">{job.department} · {job.employmentType}</p></td>
+            <td className="p-3"><span className="inline-flex items-center gap-1.5"><MapPin size={14} className="text-slate-500" aria-hidden="true" />{job.location}</span><br/><span className="text-xs text-slate-600">{job.workMode}</span></td>
+            <td className="p-3 font-semibold"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs ring-1 ring-inset ${statusStyles[displayStatus(job)]}`}>{displayStatus(job)}</span>{job.isFeatured && <div className="text-xs text-slate-600">Featured</div>}</td>
+            <td className="p-3 md:whitespace-nowrap"><span className="md:hidden">Deadline: </span>{job.deadline ?? 'None'}</td>
+            <td className="col-span-2 p-2 md:p-3"><div className="flex flex-wrap gap-2">
               <button type="button" className={outline} disabled={busy} onClick={() => void open(job, 'preview')} aria-label={`Preview ${job.title}`}>Preview</button>
               <button type="button" className={outline} disabled={busy} onClick={() => void open(job, 'edit')} aria-label={`Edit ${job.title}`}>Edit</button>
             </div></td>
           </tr>)}</tbody>
         </table>
       </div>}
-    </section>
+    </section>}
   </div>;
 }
