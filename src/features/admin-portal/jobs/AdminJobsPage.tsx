@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, type FormEvent } from 'react';
+import React, { useEffect, useState, type FormEvent, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Briefcase, CheckCircle2, Clock3, FileText, MapPin, Plus, Search } from 'lucide-react';
 import { adminEmployeeService } from '../employees/services/employee.service';
@@ -64,6 +64,9 @@ export default function AdminJobsPage() {
   const [refreshCount, setRefreshCount] = useState(0);
   const [filter, setFilter] = useState('All');
   const [search, setSearch] = useState('');
+  const [facets, setFacets] = useState({ department: '', employment: '', mode: '', location: '', featured: '' });
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
   const [mode, setMode] = useState<'closed' | 'edit' | 'preview'>('closed');
   const [active, setActive] = useState<AdminJob | null>(null);
   const [editor, setEditor] = useState<Editor>(blank);
@@ -97,14 +100,35 @@ export default function AdminJobsPage() {
     return () => { current = false; };
   }, [isAuthenticated, mode, departmentRetry]);
 
+  useEffect(() => {
+    if (mode === 'preview') previewHeading.current?.focus();
+  }, [mode, active?.id]);
+
   if (isLoading) return <p role="status">Loading administrator session…</p>;
   if (!isAuthenticated) return <p>Sign in as an administrator to manage job postings.</p>;
 
+  const norm = (value: string) => value.trim().toLowerCase();
   const matching = jobs.filter((job) => {
-    const query = search.trim().toLowerCase();
+    const query = norm(search);
     return (filter === 'All' || displayStatus(job) === filter) &&
-      (!query || `${job.title} ${job.department} ${job.location}`.toLowerCase().includes(query));
+      (!facets.department || norm(job.department) === facets.department) &&
+      (!facets.employment || norm(job.employmentType) === facets.employment) &&
+      (!facets.mode || norm(job.workMode) === facets.mode) &&
+      (!facets.location || norm(job.location) === facets.location) &&
+      (!facets.featured || job.isFeatured === (facets.featured === 'yes')) &&
+      (!query || [job.title, job.department, job.location, ...job.technicalSkills].some((field) => norm(field).includes(query)));
   });
+  const options = (field: 'department' | 'employmentType' | 'workMode' | 'location') =>
+    [...new Map(jobs.map((job) => [norm(job[field]), job[field].trim()])).entries()]
+      .filter(([value]) => value).sort((a, b) => a[1].localeCompare(b[1]));
+  const clearFilters = () => {
+    setSearch(''); setFilter('All');
+    setFacets({ department: '', employment: '', mode: '', location: '', featured: '' });
+  };
+  const backToList = () => {
+    setMode('closed');
+    requestAnimationFrame(() => listHeading.current?.focus());
+  };
   const setField = <K extends keyof Editor>(key: K, value: Editor[K]) =>
     setEditor((previous) => ({ ...previous, [key]: value }));
   const resetFeedback = () => { setAlert(''); setNotice(''); };
@@ -164,9 +188,9 @@ export default function AdminJobsPage() {
       </div>
     </header>
 
-    {mode === 'closed' && <div className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Posting status shortcuts">
+    {mode !== 'edit' && <div className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Posting status shortcuts">
       {filters.map(({ name, label, icon: Icon, tone }) => <button key={name} type="button" aria-pressed={filter === name}
-        onClick={() => setFilter(name)} className={`rounded-2xl border bg-white p-4 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
+        onClick={() => name === 'All' ? clearFilters() : setFilter(name)} className={`rounded-2xl border bg-white p-4 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
         <span className={`mb-3 inline-flex rounded-lg p-2 ${tone}`}><Icon size={17} aria-hidden="true" /></span>
         <span className="block text-2xl font-bold tabular-nums text-navy-950">{listState === 'ready' ? (name === 'All' ? jobs.length : count(name)) : '—'}</span>
         <span className="mt-0.5 block text-sm font-medium text-slate-600">{label}</span>
@@ -244,43 +268,11 @@ export default function AdminJobsPage() {
       </form>
     </section>}
 
-    {mode === 'preview' && active && <section className="rounded-2xl border border-brandBorder bg-white p-5 shadow-sm sm:p-7" aria-labelledby="preview-title">
-      <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="mr-1 text-xs font-bold uppercase tracking-wider text-primary">Admin preview</p>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${statusStyles[displayStatus(active)]}`}>{displayStatus(active)}</span>
-          {active.isFeatured && <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-blue-800">Featured</span>}
-        </div>
-        <h2 id="preview-title" className="mt-3 break-words text-2xl font-bold text-navy-950 sm:text-3xl">{active.title}</h2>
-        <p className="mt-2 break-words text-sm font-medium text-slate-700">{active.department} · {active.location} · {active.workMode} · {active.employmentType}</p>
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {([['Experience', active.experience], ['Openings', active.openings], ['Deadline (India)', active.deadline ?? 'None'], ['Salary', active.salaryRange ?? 'Not specified']] as const).map(([label, value]) =>
-          <div key={label} className="min-w-0 rounded-xl border border-brandBorder px-3 py-2.5"><dt className="text-xs font-semibold text-slate-600">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-navy-950">{value}</dd></div>)}
-      </dl>
-      <h3 className="mt-6 text-base font-bold text-navy-950">Job summary</h3>
-      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{active.summary}</p>
-      {([
-        ['Responsibilities', active.responsibilities], ['Qualifications', active.qualifications],
-        ['Technical skills', active.technicalSkills],
-      ] as const).filter(([, items]) => items.length).map(([label, items]) => <div key={label} className="mt-3">
-        <h3 className="text-sm font-bold">{label}</h3>
-        <ul className="list-disc pl-5 text-sm">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
-      </div>)}
-      <div className="mt-5 flex flex-wrap gap-2">
-        {active.status !== 'open' && <button type="button" className={primary} disabled={busy} onClick={() => void visibility('publish')}>{active.status === 'closed' ? 'Reopen and publish' : 'Publish job'}</button>}
-        {active.status === 'open' && <button type="button" className={outline} disabled={busy} onClick={() => void visibility('close')}>Close job</button>}
-        <button type="button" className={outline} disabled={busy} onClick={() => setMode('edit')}>Edit vacancy</button>
-        {active.status === 'open' && !active.isExpired && <Link className={outline} href={`/jobs/${encodeURIComponent(active.id)}`} target="_blank" rel="noopener">Open public listing</Link>}
-        <button type="button" className={outline} onClick={() => setMode('closed')}>Back to list</button>
-      </div>
-    </section>}
-
-    {mode === 'closed' && <section className="overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-sm" aria-label="Vacancy list">
-      <div className="px-5 pt-5"><h2 className="text-lg font-bold text-navy-950">Vacancy list</h2><p className="mt-0.5 text-sm text-slate-600">Find a posting or open it to manage its visibility.</p></div>
+    {mode !== 'edit' && <section className="overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-sm" aria-label="Vacancy list">
+      <div className="px-5 pt-5"><h2 ref={listHeading} tabIndex={-1} className="text-lg font-bold text-navy-950">Vacancy list</h2><p className="mt-0.5 text-sm text-slate-600">Find a posting or open it to manage its visibility.</p></div>
       <div className="flex flex-wrap items-end gap-3 border-b border-brandBorder p-5">
         <label className="flex-1 min-w-52 space-y-1 text-sm font-semibold"><span>Search jobs</span>
-          <span className="relative block"><Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500" /><input className={`${inputClass} pl-9`} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title, department, or location" /></span>
+          <span className="relative block"><Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500" /><input className={`${inputClass} pl-9`} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title, skill, department, or location" /></span>
         </label>
         <label className="space-y-1 text-sm font-semibold"><span>Visibility</span>
           <select className={inputClass} value={filter} onChange={(event) => setFilter(event.target.value)}>
@@ -289,13 +281,32 @@ export default function AdminJobsPage() {
           </select>
         </label>
       </div>
+      <div className="grid gap-3 border-b border-brandBorder px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">
+        {([
+          ['department', 'Department', options('department')],
+          ['employment', 'Employment type', options('employmentType')],
+          ['mode', 'Work mode', options('workMode')],
+          ['location', 'Location', options('location')],
+          ['featured', 'Featured', [['yes', 'Featured'], ['no', 'Not featured']]],
+        ] as const).map(([key, label, values]) => <label className="min-w-0 space-y-1 text-sm font-semibold" key={key}>
+          <span>{label}</span>
+          <select className={inputClass} value={facets[key]} onChange={(event) => setFacets((previous) => ({ ...previous, [key]: event.target.value }))}>
+            <option value="">All</option>
+            {values.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+          </select>
+        </label>)}
+      </div>
+      {listState === 'ready' && <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm text-slate-600">
+        <p role="status">Showing <strong>{matching.length}</strong> of <strong>{jobs.length}</strong> job postings</p>
+        <button type="button" onClick={clearFilters} className="font-semibold text-primary hover:underline" disabled={!search && filter === 'All' && !Object.values(facets).some(Boolean)}>Clear all filters</button>
+      </div>}
       {listState === 'loading' && <p role="status" className="p-5 text-sm text-slate-600">Loading vacancies…</p>}
       {listState === 'error' && <div role="alert" className="p-5 text-sm">Couldn’t load vacancies. <button className="text-primary underline" type="button" onClick={() => setRefreshCount((n) => n + 1)}>Try again</button></div>}
       {listState === 'ready' && !matching.length && <div className="flex flex-col items-center px-5 py-12 text-center sm:py-16">
         <span className="rounded-2xl bg-blue-50 p-4 text-blue-700"><Briefcase size={24} aria-hidden="true" /></span>
         <h3 className="mt-4 text-lg font-bold text-navy-950">{jobs.length ? 'No matching jobs' : 'No job postings yet'}</h3>
         <p className="mt-1 max-w-sm text-sm text-slate-600">{jobs.length ? 'Clear the filters or try a different search.' : 'Start with a private draft. Candidates won’t see it until you publish.'}</p>
-        {jobs.length ? <button type="button" className={`${outline} mt-5`} onClick={() => { setFilter('All'); setSearch(''); }}>Clear filters</button> : <button type="button" className={`${primary} mt-5`} onClick={newDraft} disabled={busy}>Create first job</button>}
+        {jobs.length ? <button type="button" className={`${outline} mt-5`} onClick={clearFilters}>Clear filters</button> : <button type="button" className={`${primary} mt-5`} onClick={newDraft} disabled={busy}>Create first job</button>}
       </div>}
       {listState === 'ready' && matching.length > 0 && <div className="overflow-x-auto">
         <table className="w-full md:min-w-[660px] text-left text-sm">
@@ -316,5 +327,38 @@ export default function AdminJobsPage() {
         </table>
       </div>}
     </section>}
+
+    {mode === 'preview' && active && <section className="rounded-2xl border border-brandBorder bg-white p-5 shadow-sm sm:p-7" aria-labelledby="preview-title">
+      <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="mr-1 text-xs font-bold uppercase tracking-wider text-primary">Admin preview</p>
+          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${statusStyles[displayStatus(active)]}`}>{displayStatus(active)}</span>
+          {active.isFeatured && <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-blue-800">Featured</span>}
+        </div>
+        <h2 id="preview-title" ref={previewHeading} tabIndex={-1} className="mt-3 break-words text-2xl font-bold text-navy-950 sm:text-3xl">{active.title}</h2>
+        <p className="mt-2 break-words text-sm font-medium text-slate-700">{active.department} · {active.location} · {active.workMode} · {active.employmentType}</p>
+      </div>
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {([['Experience', active.experience], ['Openings', active.openings], ['Deadline (India)', active.deadline ?? 'None'], ['Salary', active.salaryRange ?? 'Not specified']] as const).map(([label, value]) =>
+          <div key={label} className="min-w-0 rounded-xl border border-brandBorder px-3 py-2.5"><dt className="text-xs font-semibold text-slate-600">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-navy-950">{value}</dd></div>)}
+      </dl>
+      <h3 className="mt-6 text-base font-bold text-navy-950">Job summary</h3>
+      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{active.summary}</p>
+      {([
+        ['Responsibilities', active.responsibilities], ['Qualifications', active.qualifications],
+        ['Technical skills', active.technicalSkills],
+      ] as const).filter(([, items]) => items.length).map(([label, items]) => <div key={label} className="mt-3">
+        <h3 className="text-sm font-bold">{label}</h3>
+        <ul className="list-disc pl-5 text-sm">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
+      </div>)}
+      <div className="mt-5 flex flex-wrap gap-2">
+        {active.status !== 'open' && <button type="button" className={primary} disabled={busy} onClick={() => void visibility('publish')}>{active.status === 'closed' ? 'Reopen and publish' : 'Publish job'}</button>}
+        {active.status === 'open' && <button type="button" className={outline} disabled={busy} onClick={() => void visibility('close')}>Close job</button>}
+        <button type="button" className={outline} disabled={busy} onClick={() => setMode('edit')}>Edit vacancy</button>
+        {active.status === 'open' && !active.isExpired && <Link className={outline} href={`/jobs/${encodeURIComponent(active.id)}`} target="_blank" rel="noopener">Open public listing</Link>}
+        <button type="button" className={outline} onClick={backToList}>Back to list</button>
+      </div>
+    </section>}
+
   </div>;
 }
