@@ -3,6 +3,7 @@
 import React, { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Briefcase, CheckCircle2, Clock3, FileText, MapPin, Plus, Search } from 'lucide-react';
+import { adminEmployeeService } from '../employees/services/employee.service';
 import { adminJobs, type AdminJob, type JobFields } from './adminJobs.service';
 import { useAdminAuth } from '@/features/admin-portal/auth/context/AdminAuthContext';
 
@@ -57,6 +58,9 @@ export default function AdminJobsPage() {
   const { isAuthenticated, isLoading } = useAdminAuth();
   const [jobs, setJobs] = useState<AdminJob[]>([]);
   const [listState, setListState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [departments, setDepartments] = useState<string[]>([]);
+  const [departmentState, setDepartmentState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [departmentRetry, setDepartmentRetry] = useState(0);
   const [refreshCount, setRefreshCount] = useState(0);
   const [filter, setFilter] = useState('All');
   const [search, setSearch] = useState('');
@@ -77,6 +81,21 @@ export default function AdminJobsPage() {
     );
     return () => { current = false; };
   }, [isAuthenticated, refreshCount]);
+
+  useEffect(() => {
+    if (!isAuthenticated || mode !== 'edit') return;
+    let current = true;
+    setDepartmentState('loading');
+    adminEmployeeService.getDepartments().then(
+      (result) => {
+        if (!current) return;
+        setDepartments([...new Set(result.map(({ name }) => name.trim()).filter(Boolean))]);
+        setDepartmentState('ready');
+      },
+      () => { if (current) { setDepartments([]); setDepartmentState('error'); } },
+    );
+    return () => { current = false; };
+  }, [isAuthenticated, mode, departmentRetry]);
 
   if (isLoading) return <p role="status">Loading administrator session…</p>;
   if (!isAuthenticated) return <p>Sign in as an administrator to manage job postings.</p>;
@@ -163,11 +182,23 @@ export default function AdminJobsPage() {
         <fieldset className="grid min-w-0 gap-4 rounded-2xl border border-brandBorder bg-slate-50/60 p-4 md:grid-cols-2 sm:p-5">
           <legend className="px-2 text-sm font-bold text-navy-950">01 · Role details</legend>
         {([
-          ['title', 'Job title', 150], ['department', 'Department', 100],
+          ['title', 'Job title', 150],
           ['location', 'Location', 100], ['experience', 'Experience', 60],
         ] as const).map(([key, label, max]) => <label key={key} className="space-y-1 text-sm font-semibold">
           <span>{label} *</span><input className={inputClass} required maxLength={max} value={editor[key]} onChange={(e) => setField(key, e.target.value)} />
         </label>)}
+        <div className="space-y-1 text-sm font-semibold">
+          <label htmlFor="job-department">Department *</label>
+          <select id="job-department" className={inputClass} required value={editor.department}
+            disabled={busy || (!active && (departmentState !== 'ready' || departments.length === 0))}
+            onChange={(e) => setField('department', e.target.value)}>
+            <option value="" disabled>{departmentState === 'loading' ? 'Loading departments…' : 'Select a department'}</option>
+            {active?.department && !departments.includes(active.department) && <option value={active.department}>{active.department} (current)</option>}
+            {departments.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+          {departmentState === 'error' && <p role="alert" className="text-xs font-normal text-red-700">Couldn’t load departments. <button type="button" className="font-semibold underline" onClick={() => setDepartmentRetry((n) => n + 1)}>Try again</button></p>}
+          {departmentState === 'ready' && !departments.length && <p className="text-xs font-normal text-slate-600">No departments are configured.</p>}
+        </div>
         <label className="space-y-1 text-sm font-semibold"><span>Employment type</span>
           <select className={inputClass} value={editor.employmentType} onChange={(e) => setField('employmentType', e.target.value as Editor['employmentType'])}>
             <option>Full-time</option><option>Internship</option><option>Part-time</option><option>Contract</option>
@@ -207,7 +238,7 @@ export default function AdminJobsPage() {
         </label>)}
         </fieldset>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-brandBorder pt-4">
-          <button className={primary} type="submit" disabled={busy}>{busy ? 'Saving…' : active ? 'Save changes' : 'Save draft'}</button>
+          <button className={primary} type="submit" disabled={busy || (!active && (departmentState !== 'ready' || !departments.length))}>{busy ? 'Saving…' : active ? 'Save changes' : 'Save draft'}</button>
           <button type="button" className={outline} disabled={busy} onClick={() => setMode(active ? 'preview' : 'closed')}>Cancel</button>
         </div>
       </form>
