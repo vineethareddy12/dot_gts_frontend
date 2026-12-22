@@ -9,19 +9,16 @@ import {
   Lock, 
   Mail, 
   User, 
-  Phone, 
   CheckCircle2, 
-  AlertCircle, 
-  Info,
-  ShieldCheck
 } from 'lucide-react';
 import Logo from '../../../components/common/Logo';
+import { applicantAuth, applicantAuthError } from './applicantAuth.client';
+import { isApplicantEmail, validateNewApplicantPassword } from './applicantAuth.shared';
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
-    mobileNumber: '',
     password: '',
     confirmPassword: '',
     agreeTerms: false
@@ -32,36 +29,32 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const validate = () => {
     const errs: Record<string, string> = {};
-    if (!formData.fullName.trim()) errs.fullName = 'Full Name is required.';
+    const name = formData.fullName.trim();
+    if (name.length < 2 || name.length > 100) errs.fullName = 'Enter a name between 2 and 100 characters.';
     if (!formData.email.trim()) {
       errs.email = 'Email Address is required.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+    } else if (!isApplicantEmail(formData.email)) {
       errs.email = 'Please provide a valid email format.';
     }
-    if (!formData.mobileNumber.trim()) {
-      errs.mobileNumber = 'Mobile Number is required.';
-    } else if (!/^\+?[0-9\s-]{10,14}$/.test(formData.mobileNumber.replace(/\s+/g, ''))) {
-      errs.mobileNumber = 'Please provide a valid 10-digit mobile number.';
-    }
-    if (!formData.password) {
-      errs.password = 'Password is required.';
-    } else if (formData.password.length < 8) {
-      errs.password = 'Password must be at least 8 characters.';
-    }
+    const passwordError = validateNewApplicantPassword(formData.password);
+    if (passwordError) errs.password = passwordError;
     if (formData.password !== formData.confirmPassword) {
       errs.confirmPassword = 'Passwords do not match.';
     }
     if (!formData.agreeTerms) {
-      errs.agreeTerms = 'Please acknowledge the privacy policy.';
+      errs.agreeTerms = 'Please acknowledge how your account details will be used.';
     }
     return errs;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setSubmitError('');
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -71,10 +64,15 @@ export default function RegisterPage() {
     setErrors({});
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      await applicantAuth.register(formData.fullName, formData.email, formData.password);
+      setFormData((data) => ({ ...data, password: '', confirmPassword: '' }));
       setIsSuccess(true);
-    }, 700);
+    } catch (error) {
+      setSubmitError(applicantAuthError(error));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -103,7 +101,7 @@ export default function RegisterPage() {
             Create Candidate Account
           </h1>
           <p className="text-xs text-slate-300 mt-1">
-            Register to apply for engineering vacancies and manage your recruitment profile.
+            Create a secure account for the GTSInfo applicant portal.
           </p>
         </div>
 
@@ -113,9 +111,9 @@ export default function RegisterPage() {
           {isSuccess ? (
             <div className="text-center py-8 space-y-4 animate-fade-in">
               <CheckCircle2 className="w-14 h-14 text-emerald-500 mx-auto" />
-              <h2 className="text-xl font-bold text-brandText-primary">Candidate Profile Validated!</h2>
+              <h2 className="text-xl font-bold text-brandText-primary">Account created</h2>
               <p className="text-xs text-brandText-secondary leading-relaxed max-w-sm mx-auto">
-                Thank you, <strong>{formData.fullName}</strong>. A verification email has been sent to <strong>{formData.email}</strong> to activate your account.
+                Your applicant account is ready. Sign in with the email and password you just entered.
               </p>
               <div className="pt-4">
                 <Link
@@ -127,17 +125,24 @@ export default function RegisterPage() {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} aria-busy={isSubmitting} noValidate className="space-y-4">
+              {submitError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{submitError}</p>}
               
               {/* Full Name */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1">
+                <label htmlFor="applicant-full-name" className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1">
                   Full Name *
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
+                    id="applicant-full-name"
                     type="text"
+                    autoComplete="name"
+                    maxLength={100}
+                    required
+                    aria-invalid={Boolean(errors.fullName)}
+                    aria-describedby={errors.fullName ? "applicant-full-name-error" : undefined}
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                     placeholder="Enter your full name"
@@ -146,18 +151,25 @@ export default function RegisterPage() {
                     }`}
                   />
                 </div>
-                {errors.fullName && <p className="text-[11px] text-red-500 mt-1">{errors.fullName}</p>}
+                {errors.fullName && <p id="applicant-full-name-error" className="text-[11px] text-red-600 mt-1">{errors.fullName}</p>}
               </div>
 
               {/* Email Address */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1">
+                <label htmlFor="applicant-register-email" className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1">
                   Email Address *
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
+                    id="applicant-register-email"
                     type="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    maxLength={254}
+                    required
+                    aria-invalid={Boolean(errors.email)}
+                    aria-describedby={errors.email ? "applicant-register-email-error" : undefined}
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="name@example.com"
@@ -166,37 +178,22 @@ export default function RegisterPage() {
                     }`}
                   />
                 </div>
-                {errors.email && <p className="text-[11px] text-red-500 mt-1">{errors.email}</p>}
-              </div>
-
-              {/* Mobile Number */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1">
-                  Mobile Number *
-                </label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="tel"
-                    value={formData.mobileNumber}
-                    onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
-                    placeholder="+91 98765 43210"
-                    className={`w-full pl-11 pr-4 py-2.5 bg-softblue-50/70 border rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all text-brandText-primary ${
-                      errors.mobileNumber ? 'border-red-400' : 'border-brandBorder'
-                    }`}
-                  />
-                </div>
-                {errors.mobileNumber && <p className="text-[11px] text-red-500 mt-1">{errors.mobileNumber}</p>}
+                {errors.email && <p id="applicant-register-email-error" className="text-[11px] text-red-600 mt-1">{errors.email}</p>}
               </div>
 
               {/* Password */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1">
+                <label htmlFor="applicant-register-password" className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1">
                   Password (min 8 characters) *
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
+                    id="applicant-register-password"
+                    autoComplete="new-password"
+                    required
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={errors.password ? "applicant-register-password-error" : undefined}
                     type={showPassword ? 'text' : 'password'}
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -207,23 +204,29 @@ export default function RegisterPage() {
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword(!showPassword)}
                     className="p-1.5 text-slate-400 hover:text-brandText-primary absolute right-3 top-1/2 -translate-y-1/2"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                {errors.password && <p className="text-[11px] text-red-500 mt-1">{errors.password}</p>}
+                {errors.password && <p id="applicant-register-password-error" className="text-[11px] text-red-600 mt-1">{errors.password}</p>}
               </div>
 
               {/* Confirm Password */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1">
+                <label htmlFor="applicant-register-confirm" className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1">
                   Confirm Password *
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
+                    id="applicant-register-confirm"
+                    autoComplete="new-password"
+                    required
+                    aria-invalid={Boolean(errors.confirmPassword)}
+                    aria-describedby={errors.confirmPassword ? "applicant-register-confirm-error" : undefined}
                     type={showConfirmPassword ? 'text' : 'password'}
                     value={formData.confirmPassword}
                     onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
@@ -234,13 +237,14 @@ export default function RegisterPage() {
                   />
                   <button
                     type="button"
+                    aria-label={showConfirmPassword ? "Hide password confirmation" : "Show password confirmation"}
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     className="p-1.5 text-slate-400 hover:text-brandText-primary absolute right-3 top-1/2 -translate-y-1/2"
                   >
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                {errors.confirmPassword && <p className="text-[11px] text-red-500 mt-1">{errors.confirmPassword}</p>}
+                {errors.confirmPassword && <p id="applicant-register-confirm-error" className="text-[11px] text-red-600 mt-1">{errors.confirmPassword}</p>}
               </div>
 
               {/* Agree Terms Checkbox */}
@@ -249,14 +253,17 @@ export default function RegisterPage() {
                   <input
                     type="checkbox"
                     checked={formData.agreeTerms}
+                    required
+                    aria-invalid={Boolean(errors.agreeTerms)}
+                    aria-describedby={errors.agreeTerms ? "applicant-register-ack-error" : undefined}
                     onChange={(e) => setFormData({ ...formData, agreeTerms: e.target.checked })}
                     className="mt-0.5 rounded border-brandBorder text-primary focus:ring-primary"
                   />
                   <span className="text-[11px] text-brandText-secondary leading-normal">
-                    I acknowledge that submitted candidate information will be handled in accordance with GTSInfo Data Protection principles.
+                    I understand that my name and email will be used to create and manage my applicant account.
                   </span>
                 </label>
-                {errors.agreeTerms && <p className="text-[11px] text-red-500 mt-1">{errors.agreeTerms}</p>}
+                {errors.agreeTerms && <p id="applicant-register-ack-error" className="text-[11px] text-red-600 mt-1">{errors.agreeTerms}</p>}
               </div>
 
               {/* Submit CTA */}
@@ -266,7 +273,7 @@ export default function RegisterPage() {
                   disabled={isSubmitting}
                   className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-all flex items-center justify-center gap-2"
                 >
-                  {isSubmitting ? <span>Validating Account...</span> : <span>Create Candidate Account</span>}
+                  {isSubmitting ? <span>Creating account…</span> : <span>Create Candidate Account</span>}
                 </button>
               </div>
 

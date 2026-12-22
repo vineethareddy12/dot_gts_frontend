@@ -2,10 +2,12 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Lock, Eye, EyeOff, ArrowLeft, CheckCircle2, AlertCircle, Info, KeyRound } from 'lucide-react';
+import { Lock, Eye, EyeOff, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import Logo from '../../../components/common/Logo';
+import { applicantAuth, applicantAuthError } from './applicantAuth.client';
+import { validateNewApplicantPassword } from './applicantAuth.shared';
 
-export default function ResetPasswordPage() {
+export default function ResetPasswordPage({ token }: { token: string | null }) {
   const [formData, setFormData] = useState({
     password: '',
     confirmPassword: ''
@@ -16,22 +18,22 @@ export default function ResetPasswordPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const validate = () => {
     const errs: Record<string, string> = {};
-    if (!formData.password) {
-      errs.password = 'New password is required.';
-    } else if (formData.password.length < 8) {
-      errs.password = 'Password must be at least 8 characters.';
-    }
+    const passwordError = validateNewApplicantPassword(formData.password);
+    if (passwordError) errs.password = passwordError;
     if (formData.password !== formData.confirmPassword) {
       errs.confirmPassword = 'Passwords do not match.';
     }
     return errs;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || !token) return;
+    setSubmitError('');
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -41,10 +43,16 @@ export default function ResetPasswordPage() {
     setErrors({});
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      await applicantAuth.resetPassword(token, formData.password);
+      setFormData({ password: '', confirmPassword: '' });
       setIsSuccess(true);
-    }, 600);
+      window.history.replaceState(window.history.state, '', '/reset-password');
+    } catch (error) {
+      setSubmitError(applicantAuthError(error));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -71,12 +79,19 @@ export default function ResetPasswordPage() {
         {/* Clean Form Card */}
         <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-2xl border border-white/20">
           
-          {isSuccess ? (
+          {!token && !isSuccess ? (
+            <div className="space-y-4 text-center">
+              <p role="alert" className="text-sm text-brandText-secondary">This reset link is missing or invalid.</p>
+              <Link href="/forgot-password" className="text-sm font-bold text-primary hover:underline">
+                Request a new reset link
+              </Link>
+            </div>
+          ) : isSuccess ? (
             <div className="text-center py-6 space-y-4 animate-fade-in">
               <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-              <h2 className="text-lg font-bold text-brandText-primary">Password Reset Validated!</h2>
+              <h2 className="text-lg font-bold text-brandText-primary">Password updated</h2>
               <p className="text-xs text-brandText-secondary leading-relaxed">
-                Your new candidate password has been verified. You may now sign in using your updated credentials.
+                Your other sessions were signed out. Sign in with your new password.
               </p>
               <div className="pt-3">
                 <Link
@@ -88,16 +103,25 @@ export default function ResetPasswordPage() {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} aria-busy={isSubmitting} noValidate className="space-y-4">
+              {submitError && <div role="alert" className="space-y-1 rounded-xl bg-red-50 p-3 text-xs text-red-700">
+                <p>{submitError}</p>
+                <Link href="/forgot-password" className="font-bold underline">Request a new link</Link>
+              </div>}
               
               {/* New Password */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
+                <label htmlFor="applicant-reset-password" className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
                   New Password (min 8 characters)
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
+                    id="applicant-reset-password"
+                    autoComplete="new-password"
+                    required
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={errors.password ? "applicant-reset-password-error" : undefined}
                     type={showPassword ? 'text' : 'password'}
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -108,23 +132,29 @@ export default function ResetPasswordPage() {
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword(!showPassword)}
                     className="p-1.5 text-slate-400 hover:text-brandText-primary absolute right-3 top-1/2 -translate-y-1/2"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                {errors.password && <p className="text-[11px] text-red-500 mt-1">{errors.password}</p>}
+                {errors.password && <p id="applicant-reset-password-error" className="text-[11px] text-red-600 mt-1">{errors.password}</p>}
               </div>
 
               {/* Confirm Password */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
+                <label htmlFor="applicant-reset-confirm" className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
                   Confirm New Password
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
+                    id="applicant-reset-confirm"
+                    autoComplete="new-password"
+                    required
+                    aria-invalid={Boolean(errors.confirmPassword)}
+                    aria-describedby={errors.confirmPassword ? "applicant-reset-confirm-error" : undefined}
                     type={showConfirmPassword ? 'text' : 'password'}
                     value={formData.confirmPassword}
                     onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
@@ -135,13 +165,14 @@ export default function ResetPasswordPage() {
                   />
                   <button
                     type="button"
+                    aria-label={showConfirmPassword ? "Hide password confirmation" : "Show password confirmation"}
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     className="p-1.5 text-slate-400 hover:text-brandText-primary absolute right-3 top-1/2 -translate-y-1/2"
                   >
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                {errors.confirmPassword && <p className="text-[11px] text-red-500 mt-1">{errors.confirmPassword}</p>}
+                {errors.confirmPassword && <p id="applicant-reset-confirm-error" className="text-[11px] text-red-600 mt-1">{errors.confirmPassword}</p>}
               </div>
 
               {/* Submit CTA */}

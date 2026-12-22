@@ -13,6 +13,8 @@ import {
   UserCheck,
 } from 'lucide-react';
 import Logo from '../../../components/common/Logo';
+import { applicantAuth, applicantAuthError } from './applicantAuth.client';
+import { isApplicantEmail } from './applicantAuth.shared';
 
 export default function LoginPage() {
   const [formData, setFormData] = useState({
@@ -23,25 +25,26 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const validate = () => {
     const errs: { email?: string; password?: string } = {};
     if (!formData.email.trim()) {
       errs.email = 'Email Address is required.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+    } else if (!isApplicantEmail(formData.email)) {
       errs.email = 'Please provide a valid email format.';
     }
     if (!formData.password) {
       errs.password = 'Password is required.';
-    } else if (formData.password.length < 6) {
-      errs.password = 'Password must be at least 6 characters.';
+
     }
     return errs;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setSubmitError('');
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -51,10 +54,13 @@ export default function LoginPage() {
     setErrors({});
     setIsSubmitting(true);
 
-    setTimeout(() => {
+    try {
+      await applicantAuth.login(formData.email, formData.password);
+      window.location.assign('/applicant/dashboard');
+    } catch (error) {
+      setSubmitError(applicantAuthError(error));
       setIsSubmitting(false);
-      setIsSuccess(true);
-    }, 600);
+    }
   };
 
   return (
@@ -82,22 +88,22 @@ export default function LoginPage() {
                 Welcome to the Candidate Portal.
               </h2>
               <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
-                Track your active job applications, interview schedules, and formal offer letters.
+                Sign in to manage your GTSInfo applicant account.
               </p>
             </div>
 
             <div className="space-y-3 pt-2 text-xs text-slate-300">
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-cyan-accent flex-shrink-0" />
-                <span>Real-time Application Milestones</span>
+                <span>Dedicated Applicant Account</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="w-4 h-4 text-primary flex-shrink-0" />
-                <span>Encrypted Candidate Records</span>
+                <span>Secure Sign In</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <UserCheck className="w-4 h-4 text-cyan-accent flex-shrink-0" />
-                <span>Direct HR Alignment</span>
+                <span>Explore Open Jobs</span>
               </div>
             </div>
           </div>
@@ -123,31 +129,26 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Success Banner */}
-          {isSuccess && (
-            <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-3 text-xs text-emerald-800 animate-fade-in">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold text-sm text-emerald-900">Credentials Validated Successfully</p>
-                <p className="mt-0.5">
-                  Redirecting to your secure candidate dashboard...
-                </p>
-              </div>
-            </div>
-          )}
-
           {/* Login Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} aria-busy={isSubmitting} noValidate className="space-y-4">
+            {submitError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{submitError}</p>}
 
             {/* Email */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
+              <label htmlFor="applicant-login-email" className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
                 Email Address
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                 <input
+                  id="applicant-login-email"
                   type="email"
+                  autoComplete="username"
+                  inputMode="email"
+                  maxLength={254}
+                  required
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "applicant-login-email-error" : undefined}
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   placeholder="name@example.com"
@@ -155,13 +156,13 @@ export default function LoginPage() {
                     }`}
                 />
               </div>
-              {errors.email && <p className="text-[11px] text-red-500 mt-1">{errors.email}</p>}
+              {errors.email && <p id="applicant-login-email-error" className="text-[11px] text-red-600 mt-1">{errors.email}</p>}
             </div>
 
             {/* Password */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary">
+                <label htmlFor="applicant-login-password" className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary">
                   Password
                 </label>
                 <Link
@@ -174,6 +175,11 @@ export default function LoginPage() {
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                 <input
+                  id="applicant-login-password"
+                  autoComplete="current-password"
+                  required
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "applicant-login-password-error" : undefined}
                   type={showPassword ? 'text' : 'password'}
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -190,7 +196,7 @@ export default function LoginPage() {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              {errors.password && <p className="text-[11px] text-red-500 mt-1">{errors.password}</p>}
+              {errors.password && <p id="applicant-login-password-error" className="text-[11px] text-red-600 mt-1">{errors.password}</p>}
             </div>
 
             {/* Submit CTA */}
