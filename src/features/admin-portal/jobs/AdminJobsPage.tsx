@@ -171,15 +171,15 @@ export default function AdminJobsPage() {
   };
   const count = (name: string) => jobs.filter((job) => displayStatus(job) === name).length;
 
-  return <div className="min-w-0 space-y-3 lg:space-y-4">
-    <header className="relative isolate overflow-hidden rounded-2xl bg-[#0b2146] px-5 py-4 text-white shadow-sm sm:px-7 sm:py-5">
+  return <div className="space-y-6">
+    <header className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#0b2146] px-6 py-8 text-white shadow-lg sm:px-10 sm:py-10">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,#2356a3,transparent_68%)]" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-24 -z-10 h-72 w-72 rounded-full border border-white/15 shadow-[0_0_0_36px_rgba(255,255,255,0.04),0_0_0_72px_rgba(255,255,255,0.025)]" />
-      <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="mb-1.5 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-blue-100"><Briefcase size={14} aria-hidden="true" /> Recruitment</p>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Job Postings</h1>
-          <p className="mt-1 max-w-xl text-sm leading-normal text-blue-100">Draft, preview, and publish vacancies to Careers.</p>
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-blue-100"><Briefcase size={14} aria-hidden="true" /> Recruitment</p>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Job Postings</h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-blue-100">Create a draft, preview what candidates will see, and publish it to your Careers page when it’s ready.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/careers" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">Careers page <ArrowUpRight size={15} aria-hidden="true" /></Link>
@@ -190,10 +190,10 @@ export default function AdminJobsPage() {
 
     {mode !== 'edit' && <div className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Posting status shortcuts">
       {filters.map(({ name, label, icon: Icon, tone }) => <button key={name} type="button" aria-pressed={filter === name}
-        onClick={() => name === 'All' ? clearFilters() : setFilter(name)} className={`flex min-w-0 items-center gap-2.5 rounded-xl border bg-white px-3 py-2.5 text-left transition hover:border-blue-400 sm:gap-3 sm:px-4 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
-        <span className={`inline-flex shrink-0 rounded-lg p-2 ${tone}`}><Icon size={17} aria-hidden="true" /></span>
-        <span className="min-w-0"><span className="block text-xl font-bold leading-tight tabular-nums text-navy-950">{listState === 'ready' ? (name === 'All' ? jobs.length : count(name)) : '—'}</span>
-        <span className="block text-xs font-medium text-slate-600 sm:text-sm">{label}</span></span>
+        onClick={() => name === 'All' ? clearFilters() : setFilter(name)} className={`rounded-2xl border bg-white p-4 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
+        <span className={`mb-3 inline-flex rounded-lg p-2 ${tone}`}><Icon size={17} aria-hidden="true" /></span>
+        <span className="block text-2xl font-bold tabular-nums text-navy-950">{listState === 'ready' ? (name === 'All' ? jobs.length : count(name)) : '—'}</span>
+        <span className="mt-0.5 block text-sm font-medium text-slate-600">{label}</span>
       </button>)}
     </div>}
 
@@ -270,8 +270,8 @@ export default function AdminJobsPage() {
     </section>}
 
     <section id="vacancy-list" className="scroll-mt-24 overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-sm" aria-label="Vacancy list">
-      <div className="px-4 pt-3 sm:px-5"><h2 ref={listHeading} tabIndex={-1} className="text-lg font-bold text-navy-950">Vacancy list</h2><p className="mt-0.5 text-sm text-slate-600">{mode === 'edit' ? 'Your existing postings stay visible here. Save or cancel the form before opening another job.' : 'Find a posting or open it to manage its visibility.'}</p></div>
-      <div className="flex flex-wrap items-end gap-3 border-b border-brandBorder px-4 py-2.5 sm:px-5">
+      <div className="px-5 pt-5"><h2 ref={listHeading} tabIndex={-1} className="text-lg font-bold text-navy-950">Vacancy list</h2><p className="mt-0.5 text-sm text-slate-600">{mode === 'edit' ? 'Your existing postings stay visible here. Save or cancel the form before opening another job.' : 'Find a posting or open it to manage its visibility.'}</p></div>
+      <div className="flex flex-wrap items-end gap-3 border-b border-brandBorder p-5">
         <label className="flex-1 min-w-52 space-y-1 text-sm font-semibold"><span>Search jobs</span>
           <span className="relative block"><Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500" /><input className={`${inputClass} pl-9`} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title, skill, department, or location" /></span>
         </label>
@@ -282,7 +282,7 @@ export default function AdminJobsPage() {
           </select>
         </label>
       </div>
-      <div className="grid gap-2.5 border-b border-brandBorder px-4 py-2.5 sm:grid-cols-2 sm:px-5 lg:grid-cols-5">
+      <div className="grid gap-3 border-b border-brandBorder px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">
         {([
           ['department', 'Department', options('department')],
           ['employment', 'Employment type', options('employmentType')],
@@ -297,7 +297,7 @@ export default function AdminJobsPage() {
           </select>
         </label>)}
       </div>
-      {listState === 'ready' && <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm text-slate-600 sm:px-5">
+      {listState === 'ready' && <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm text-slate-600">
         <p role="status">Showing <strong>{matching.length}</strong> of <strong>{jobs.length}</strong> job postings</p>
         <button type="button" onClick={clearFilters} className="font-semibold text-primary hover:underline" disabled={!search && filter === 'All' && !Object.values(facets).some(Boolean)}>Clear all filters</button>
       </div>}
