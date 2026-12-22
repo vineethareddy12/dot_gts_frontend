@@ -2,6 +2,7 @@
 // Employee Management – Domain Service Layer (Phase 03)
 // =====================================================================
 
+import type { PageMeta } from '../../components/AdminPager';
 import { apiClient } from '@/services/api/apiClient';
 
 export interface Employee {
@@ -28,12 +29,7 @@ export interface Employee {
 
 export interface EmployeeListResponse {
   employees: Employee[];
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
+  pagination: PageMeta;
 }
 
 export interface CreateEmployeeInput {
@@ -74,7 +70,7 @@ class AdminEmployeeService {
     status?: string;
     idCardStatus?: string;
     page?: number;
-    limit?: number;
+    pageSize?: number;
   }): Promise<EmployeeListResponse> {
     const q = new URLSearchParams();
     if (params.search) q.append('search', params.search);
@@ -82,7 +78,7 @@ class AdminEmployeeService {
     if (params.status && params.status !== 'ALL') q.append('status', params.status);
     if (params.idCardStatus && params.idCardStatus !== 'ALL') q.append('idCardStatus', params.idCardStatus);
     if (params.page) q.append('page', String(params.page));
-    if (params.limit) q.append('limit', String(params.limit));
+    q.append('pageSize', String(params.pageSize ?? 10));
 
     const res = await apiClient.get<{ success: boolean; data: EmployeeListResponse }>(
       `/admin/employees?${q.toString()}`
@@ -90,9 +86,11 @@ class AdminEmployeeService {
     return res.data;
   }
 
-  async getDepartments(): Promise<Department[]> {
-    const res = await apiClient.get<{ success: boolean; data: Department[] }>('/admin/employees/departments');
-    return res.data || [];
+  async getDepartments(page = 1): Promise<{ data: Department[]; pagination: PageMeta }> {
+    const query = new URLSearchParams({ page: String(page), pageSize: '10' });
+    return apiClient.get<{ success: boolean; data: Department[]; pagination: PageMeta }>(
+      '/admin/employees/departments?' + query.toString(), { cache: 'no-store' }
+    );
   }
 
   async getEmployeeById(id: string): Promise<Employee> {

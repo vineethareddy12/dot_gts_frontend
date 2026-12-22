@@ -3,8 +3,9 @@
 import React, { useEffect, useState, type FormEvent, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Briefcase, CheckCircle2, Clock3, FileText, MapPin, Plus, Search } from 'lucide-react';
-import { adminEmployeeService } from '../employees/services/employee.service';
-import { adminJobs, type AdminJob, type JobFields } from './adminJobs.service';
+import { DepartmentSelect } from '../employees/components/DepartmentSelect';
+import { AdminPager, emptyPage } from '../components/AdminPager';
+import { adminJobs, type AdminJob, type AdminJobSummary, type JobStatusCounts, type JobFields } from './adminJobs.service';
 import { useAdminAuth } from '@/features/admin-portal/auth/context/AdminAuthContext';
 
 type Editor = Omit<JobFields, 'deadline' | 'salaryRange' | 'openings' | 'responsibilities' | 'qualifications' | 'technicalSkills'> & {
@@ -35,7 +36,7 @@ const toFields = (editor: Editor): JobFields => ({
   deadline: editor.deadline || null, responsibilities: lines(editor.responsibilities),
   qualifications: lines(editor.qualifications), technicalSkills: lines(editor.technicalSkills),
 });
-const displayStatus = (job: AdminJob) => job.isExpired ? 'Expired' : job.status === 'open'
+const displayStatus = (job: AdminJobSummary) => job.isExpired ? 'Expired' : job.status === 'open'
   ? 'Published' : job.status === 'draft' ? 'Draft' : 'Closed';
 
 const statusStyles: Record<string, string> = {
@@ -56,11 +57,12 @@ const primary = 'rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-whit
 
 export default function AdminJobsPage() {
   const { isAuthenticated, isLoading } = useAdminAuth();
-  const [jobs, setJobs] = useState<AdminJob[]>([]);
+  const [jobs, setJobs] = useState<AdminJobSummary[]>([]);
   const [listState, setListState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [departments, setDepartments] = useState<string[]>([]);
-  const [departmentState, setDepartmentState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [departmentRetry, setDepartmentRetry] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(emptyPage);
+  const [counts, setCounts] = useState<JobStatusCounts>({ all: 0, draft: 0, published: 0, expired: 0, closed: 0 });
+  const [suggestions, setSuggestions] = useState<{ departments: string[]; locations: string[] }>({ departments: [], locations: [] });
   const [refreshCount, setRefreshCount] = useState(0);
   const [filter, setFilter] = useState('All');
   const [search, setSearch] = useState('');
@@ -78,27 +80,28 @@ export default function AdminJobsPage() {
     if (!isAuthenticated) return;
     let current = true;
     setListState('loading');
-    adminJobs.list().then(
-      (result) => { if (current) { setJobs(result); setListState('ready'); } },
-      () => { if (current) { setJobs([]); setListState('error'); } },
-    );
-    return () => { current = false; };
-  }, [isAuthenticated, refreshCount]);
-
-  useEffect(() => {
-    if (!isAuthenticated || mode !== 'edit') return;
-    let current = true;
-    setDepartmentState('loading');
-    adminEmployeeService.getDepartments().then(
-      (result) => {
+    const timer = window.setTimeout(() => {
+      adminJobs.list(page, {
+        q: search, status: filter === 'All' ? '' : filter.toLowerCase(),
+        department: facets.department, employmentType: facets.employment,
+        workMode: facets.mode, location: facets.location,
+        featured: facets.featured === '' ? '' : String(facets.featured === 'yes'),
+      }).then((result) => {
         if (!current) return;
-        setDepartments([...new Set(result.map(({ name }) => name.trim()).filter(Boolean))]);
-        setDepartmentState('ready');
-      },
-      () => { if (current) { setDepartments([]); setDepartmentState('error'); } },
-    );
-    return () => { current = false; };
-  }, [isAuthenticated, mode, departmentRetry]);
+        const lastPage = Math.max(1, result.pagination.totalPages);
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
+        setJobs(result.data);
+        setPagination(result.pagination);
+        setCounts(result.statusCounts);
+        setSuggestions(result.facets);
+        setListState('ready');
+      }, () => { if (current) { setJobs([]); setListState('error'); } });
+    }, 200);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [isAuthenticated, refreshCount, page, filter, search, facets]);
 
   useEffect(() => {
     if (mode === 'preview') previewHeading.current?.focus();
@@ -107,23 +110,14 @@ export default function AdminJobsPage() {
   if (isLoading) return <p role="status">Loading administrator session…</p>;
   if (!isAuthenticated) return <p>Sign in as an administrator to manage job postings.</p>;
 
-  const norm = (value: string) => value.trim().toLowerCase();
-  const matching = jobs.filter((job) => {
-    const query = norm(search);
-    return (filter === 'All' || displayStatus(job) === filter) &&
-      (!facets.department || norm(job.department) === facets.department) &&
-      (!facets.employment || norm(job.employmentType) === facets.employment) &&
-      (!facets.mode || norm(job.workMode) === facets.mode) &&
-      (!facets.location || norm(job.location) === facets.location) &&
-      (!facets.featured || job.isFeatured === (facets.featured === 'yes')) &&
-      (!query || [job.title, job.department, job.location, ...job.technicalSkills].some((field) => norm(field).includes(query)));
-  });
-  const options = (field: 'department' | 'employmentType' | 'workMode' | 'location') =>
-    [...new Map(jobs.map((job) => [norm(job[field]), job[field].trim()])).entries()]
-      .filter(([value]) => value).sort((a, b) => a[1].localeCompare(b[1]));
   const clearFilters = () => {
-    setSearch(''); setFilter('All');
+    setSearch(''); setFilter('All'); setPage(1);
     setFacets({ department: '', employment: '', mode: '', location: '', featured: '' });
+  };
+  const setStatusFilter = (value: string) => { setFilter(value); setPage(1); };
+  const setFacet = (key: keyof typeof facets, value: string) => {
+    setFacets((previous) => ({ ...previous, [key]: value }));
+    setPage(1);
   };
   const backToList = () => {
     setMode('closed');
@@ -133,7 +127,7 @@ export default function AdminJobsPage() {
     setEditor((previous) => ({ ...previous, [key]: value }));
   const resetFeedback = () => { setAlert(''); setNotice(''); };
   const newDraft = () => { resetFeedback(); setActive(null); setEditor(blank()); setMode('edit'); };
-  const open = async (job: AdminJob, next: 'edit' | 'preview') => {
+  const open = async (job: AdminJobSummary, next: 'edit' | 'preview') => {
     resetFeedback();
     setBusy(true);
     try {
@@ -169,7 +163,7 @@ export default function AdminJobsPage() {
       setAlert(err instanceof Error ? err.message : 'Could not change visibility.');
     } finally { setBusy(false); }
   };
-  const count = (name: string) => jobs.filter((job) => displayStatus(job) === name).length;
+  const count = (name: string) => counts[name.toLowerCase() as keyof JobStatusCounts];
 
   return <div className="space-y-6">
     <header className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#0b2146] px-6 py-8 text-white shadow-lg sm:px-10 sm:py-10">
@@ -190,9 +184,9 @@ export default function AdminJobsPage() {
 
     {mode !== 'edit' && <div className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Posting status shortcuts">
       {filters.map(({ name, label, icon: Icon, tone }) => <button key={name} type="button" aria-pressed={filter === name}
-        onClick={() => name === 'All' ? clearFilters() : setFilter(name)} className={`rounded-2xl border bg-white p-4 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
+        onClick={() => name === 'All' ? clearFilters() : setStatusFilter(name)} className={`rounded-2xl border bg-white p-4 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
         <span className={`mb-3 inline-flex rounded-lg p-2 ${tone}`}><Icon size={17} aria-hidden="true" /></span>
-        <span className="block text-2xl font-bold tabular-nums text-navy-950">{listState === 'ready' ? (name === 'All' ? jobs.length : count(name)) : '—'}</span>
+        <span className="block text-2xl font-bold tabular-nums text-navy-950">{listState === 'ready' ? count(name) : '—'}</span>
         <span className="mt-0.5 block text-sm font-medium text-slate-600">{label}</span>
       </button>)}
     </div>}
@@ -211,18 +205,8 @@ export default function AdminJobsPage() {
         ] as const).map(([key, label, max]) => <label key={key} className="space-y-1 text-sm font-semibold">
           <span>{label} *</span><input className={inputClass} required maxLength={max} value={editor[key]} onChange={(e) => setField(key, e.target.value)} />
         </label>)}
-        <div className="space-y-1 text-sm font-semibold">
-          <label htmlFor="job-department">Department *</label>
-          <select id="job-department" className={inputClass} required value={editor.department}
-            disabled={busy || (!active && (departmentState !== 'ready' || departments.length === 0))}
-            onChange={(e) => setField('department', e.target.value)}>
-            <option value="" disabled>{departmentState === 'loading' ? 'Loading departments…' : 'Select a department'}</option>
-            {active?.department && !departments.includes(active.department) && <option value={active.department}>{active.department} (current)</option>}
-            {departments.map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
-          {departmentState === 'error' && <p role="alert" className="text-xs font-normal text-red-700">Couldn’t load departments. <button type="button" className="font-semibold underline" onClick={() => setDepartmentRetry((n) => n + 1)}>Try again</button></p>}
-          {departmentState === 'ready' && !departments.length && <p className="text-xs font-normal text-slate-600">No departments are configured.</p>}
-        </div>
+        <DepartmentSelect label="Department *" value={editor.department} disabled={busy}
+          onChange={(department) => setField('department', department)} className={inputClass} />
         <label className="space-y-1 text-sm font-semibold"><span>Employment type</span>
           <select className={inputClass} value={editor.employmentType} onChange={(e) => setField('employmentType', e.target.value as Editor['employmentType'])}>
             <option>Full-time</option><option>Internship</option><option>Part-time</option><option>Contract</option>
@@ -263,7 +247,7 @@ export default function AdminJobsPage() {
         </label>)}
         </fieldset>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-brandBorder pt-4">
-          <button className={primary} type="submit" disabled={busy || (!active && (departmentState !== 'ready' || !departments.length))}>{busy ? 'Saving…' : active ? 'Save changes' : 'Save draft'}</button>
+          <button className={primary} type="submit" disabled={busy || !editor.department}>{busy ? 'Saving…' : active ? 'Save changes' : 'Save draft'}</button>
           <button type="button" className={outline} disabled={busy} onClick={() => setMode(active ? 'preview' : 'closed')}>Cancel</button>
         </div>
       </form>
@@ -273,49 +257,56 @@ export default function AdminJobsPage() {
       <div className="px-5 pt-5"><h2 ref={listHeading} tabIndex={-1} className="text-lg font-bold text-navy-950">Vacancy list</h2><p className="mt-0.5 text-sm text-slate-600">{mode === 'edit' ? 'Your existing postings stay visible here. Save or cancel the form before opening another job.' : 'Find a posting or open it to manage its visibility.'}</p></div>
       <div className="flex flex-wrap items-end gap-3 border-b border-brandBorder p-5">
         <label className="flex-1 min-w-52 space-y-1 text-sm font-semibold"><span>Search jobs</span>
-          <span className="relative block"><Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500" /><input className={`${inputClass} pl-9`} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title, skill, department, or location" /></span>
+          <span className="relative block"><Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500" /><input className={`${inputClass} pl-9`} type="search" maxLength={150} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Title, skill, department, or location" /></span>
         </label>
         <label className="space-y-1 text-sm font-semibold"><span>Visibility</span>
-          <select className={inputClass} value={filter} onChange={(event) => setFilter(event.target.value)}>
-            <option value="All">All ({jobs.length})</option>
+          <select className={inputClass} value={filter} onChange={(event) => event.target.value === 'All' ? clearFilters() : setStatusFilter(event.target.value)}>
+            <option value="All">All ({counts.all})</option>
             {['Draft', 'Published', 'Expired', 'Closed'].map((name) => <option key={name} value={name}>{name} ({count(name)})</option>)}
           </select>
         </label>
       </div>
       <div className="grid gap-3 border-b border-brandBorder px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">
         {([
-          ['department', 'Department', options('department')],
-          ['employment', 'Employment type', options('employmentType')],
-          ['mode', 'Work mode', options('workMode')],
-          ['location', 'Location', options('location')],
+          ['department', 'Department', suggestions.departments],
+          ['location', 'Location', suggestions.locations],
+        ] as const).map(([key, label, values]) => <label key={key} className="min-w-0 space-y-1 text-sm font-semibold">
+          <span>{label}</span>
+          <input list={'job-filter-' + key} className={inputClass} placeholder={'All ' + label.toLowerCase() + 's'}
+            maxLength={100} value={facets[key]} onChange={(event) => setFacet(key, event.target.value)} />
+          <datalist id={'job-filter-' + key}>{values.map((value) => <option key={value} value={value} />)}</datalist>
+        </label>)}
+        {([
+          ['employment', 'Employment type', [['Full-time', 'Full-time'], ['Internship', 'Internship'], ['Part-time', 'Part-time'], ['Contract', 'Contract']]],
+          ['mode', 'Work mode', [['Hybrid', 'Hybrid'], ['On-site', 'On-site'], ['Remote', 'Remote']]],
           ['featured', 'Featured', [['yes', 'Featured'], ['no', 'Not featured']]],
         ] as const).map(([key, label, values]) => <label className="min-w-0 space-y-1 text-sm font-semibold" key={key}>
           <span>{label}</span>
-          <select className={inputClass} value={facets[key]} onChange={(event) => setFacets((previous) => ({ ...previous, [key]: event.target.value }))}>
+          <select className={inputClass} value={facets[key]} onChange={(event) => setFacet(key, event.target.value)}>
             <option value="">All</option>
             {values.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
           </select>
         </label>)}
       </div>
       {listState === 'ready' && <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm text-slate-600">
-        <p role="status">Showing <strong>{matching.length}</strong> of <strong>{jobs.length}</strong> job postings</p>
+        <p role="status"><strong>{pagination.total}</strong> matching job postings</p>
         <button type="button" onClick={clearFilters} className="font-semibold text-primary hover:underline" disabled={!search && filter === 'All' && !Object.values(facets).some(Boolean)}>Clear all filters</button>
       </div>}
       {listState === 'loading' && <p role="status" className="p-5 text-sm text-slate-600">Loading vacancies…</p>}
       {listState === 'error' && <div role="alert" className="p-5 text-sm">Couldn’t load vacancies. <button className="text-primary underline" type="button" onClick={() => setRefreshCount((n) => n + 1)}>Try again</button></div>}
-      {listState === 'ready' && !matching.length && <div className="flex flex-col items-center px-5 py-12 text-center sm:py-16">
+      {listState === 'ready' && !jobs.length && <div className="flex flex-col items-center px-5 py-12 text-center sm:py-16">
         <span className="rounded-2xl bg-blue-50 p-4 text-blue-700"><Briefcase size={24} aria-hidden="true" /></span>
-        <h3 className="mt-4 text-lg font-bold text-navy-950">{jobs.length ? 'No matching jobs' : 'No job postings yet'}</h3>
-        <p className="mt-1 max-w-sm text-sm text-slate-600">{jobs.length ? 'Clear the filters or try a different search.' : 'Start with a private draft. Candidates won’t see it until you publish.'}</p>
-        {jobs.length ? <button type="button" className={`${outline} mt-5`} onClick={clearFilters}>Clear filters</button> : <button type="button" className={`${primary} mt-5`} onClick={newDraft} disabled={busy || mode === 'edit'}>Create first job</button>}
+        <h3 className="mt-4 text-lg font-bold text-navy-950">{counts.all ? 'No matching jobs' : 'No job postings yet'}</h3>
+        <p className="mt-1 max-w-sm text-sm text-slate-600">{counts.all ? 'Clear the filters or try a different search.' : 'Start with a private draft. Candidates won’t see it until you publish.'}</p>
+        {counts.all ? <button type="button" className={`${outline} mt-5`} onClick={clearFilters}>Clear filters</button> : <button type="button" className={`${primary} mt-5`} onClick={newDraft} disabled={busy || mode === 'edit'}>Create first job</button>}
       </div>}
-      {listState === 'ready' && matching.length > 0 && <div className="overflow-x-auto">
+      {listState === 'ready' && jobs.length > 0 && <div className="overflow-x-auto">
         <table className="w-full md:min-w-[660px] text-left text-sm">
           <thead className="hidden bg-slate-50 text-slate-600 md:table-header-group"><tr>
             <th className="p-3">Vacancy</th><th className="p-3">Location</th><th className="p-3">Status</th>
             <th className="p-3">Deadline</th><th className="p-3">Actions</th>
           </tr></thead>
-          <tbody className="divide-y divide-slate-100">{matching.map((job) => <tr key={job.id} className="grid grid-cols-2 gap-x-2 p-3 md:table-row md:p-0">
+          <tbody className="divide-y divide-slate-100">{jobs.map((job) => <tr key={job.id} className="grid grid-cols-2 gap-x-2 p-3 md:table-row md:p-0">
             <td className="col-span-2 min-w-0 p-2 md:p-3"><p className="break-words font-bold text-navy-950">{job.title}</p><p className="text-xs text-slate-600">{job.department} · {job.employmentType}</p></td>
             <td className="p-3"><span className="inline-flex items-center gap-1.5"><MapPin size={14} className="text-slate-500" aria-hidden="true" />{job.location}</span><br/><span className="text-xs text-slate-600">{job.workMode}</span></td>
             <td className="p-3 font-semibold"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs ring-1 ring-inset ${statusStyles[displayStatus(job)]}`}>{displayStatus(job)}</span>{job.isFeatured && <div className="text-xs text-slate-600">Featured</div>}</td>
@@ -327,6 +318,7 @@ export default function AdminJobsPage() {
           </tr>)}</tbody>
         </table>
       </div>}
+      {listState === 'ready' && <AdminPager data={pagination} loading={false} label="job postings" onPage={setPage} />}
     </section>
 
     {mode === 'preview' && active && <section className="rounded-2xl border border-brandBorder bg-white p-5 shadow-sm sm:p-7" aria-labelledby="preview-title">

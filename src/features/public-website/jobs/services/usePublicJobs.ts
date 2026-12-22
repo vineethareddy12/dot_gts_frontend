@@ -1,20 +1,48 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { listPublicJobs, type PublicJob } from './publicJobs.service';
+import {
+  getPublicJobFacets, listPublicJobs, publicJobsQuery,
+  type PublicJobFacets, type PublicJobListOptions, type PublicJobPage,
+} from './publicJobs.service';
 
-export function usePublicJobs(featured = false) {
-  const [jobs, setJobs] = useState<PublicJob[]>([]);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+export function usePublicJobs(options: PublicJobListOptions = {}) {
+  const query = publicJobsQuery(options);
   const [attempt, setAttempt] = useState(0);
+  const key = `${attempt}:${query}`;
+  const [state, setState] = useState<{ key: string; result: PublicJobPage | null }>();
+
   useEffect(() => {
-    let current = true;
-    setStatus('loading');
-    listPublicJobs({ featured }).then(
-      (data) => { if (current) { setJobs(data); setStatus('ready'); } },
-      () => { if (current) { setJobs([]); setStatus('error'); } },
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      listPublicJobs(query, controller.signal).then(
+        (result) => { if (!controller.signal.aborted) setState({ key, result }); },
+        () => { if (!controller.signal.aborted) setState({ key, result: null }); },
+      );
+    }, 180);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [key, query]);
+
+  const current = state?.key === key ? state : undefined;
+  const status = !current ? 'loading' : current.result ? 'ready' : 'error';
+  return {
+    jobs: current?.result?.jobs ?? [],
+    pagination: current?.result?.pagination,
+    status,
+    retry: () => setAttempt((n) => n + 1),
+  } as const;
+}
+
+export function usePublicJobFacets() {
+  const [facets, setFacets] = useState<PublicJobFacets>();
+  useEffect(() => {
+    const controller = new AbortController();
+    // These are suggestions; exact filtering still works if the options request fails.
+    getPublicJobFacets(controller.signal).then(
+      (data) => { if (!controller.signal.aborted) setFacets(data); },
+      () => {},
     );
-    return () => { current = false; };
-  }, [attempt, featured]);
-  return { jobs, status, retry: () => setAttempt((n) => n + 1) };
+    return () => controller.abort();
+  }, []);
+  return facets;
 }

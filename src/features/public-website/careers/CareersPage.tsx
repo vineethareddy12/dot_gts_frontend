@@ -23,7 +23,7 @@ export default function CareersPage() {
   const cultureImg = COMPANY_AUTHENTIC_IMAGES.careersCulture;
   const cultureSrc = cultureImg.src?.src || cultureImg.src;
 
-  const { jobs: openJobs, status, retry } = usePublicJobs();
+  const { jobs: openJobs, status, retry } = usePublicJobs({ pageSize: 6 });
 
   const recruitmentSteps = [
     {
@@ -266,7 +266,7 @@ export default function CareersPage() {
             <div className="col-span-full empty:hidden">{status === 'loading' && <p role="status">Loading open vacancies…</p>}
           {status === 'error' && <div role="alert">Couldn’t load open vacancies. <button type="button" onClick={retry} className="underline">Try again</button></div>}
           {status === 'ready' && openJobs.length === 0 && <p>No open vacancies right now.</p>}
-          </div>{openJobs.slice(0, 6).map((job, idx) => (
+          </div>{openJobs.map((job, idx) => (
               <ScrollReveal key={job.id} variant="fade-up" delay={idx * 80}>
                 <div className="p-6 bg-white rounded-2xl border border-brandBorder shadow-subtle hover:border-primary hover:shadow-card transition-all flex flex-col justify-between h-full">
                   <div>

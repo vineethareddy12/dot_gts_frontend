@@ -21,7 +21,11 @@ export default function EmployeeOnboardingPage() {
   const toast = useToast();
 
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
+  const [departmentPage, setDepartmentPage] = useState(1);
+  const [departmentTotalPages, setDepartmentTotalPages] = useState(1);
+  const [departmentAttempt, setDepartmentAttempt] = useState(0);
   const [loadingDepts, setLoadingDepts] = useState(true);
+  const [departmentError, setDepartmentError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -43,20 +47,29 @@ export default function EmployeeOnboardingPage() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
   useEffect(() => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-    fetch(`${apiUrl}/public/departments`)
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.success && Array.isArray(json.data)) {
-          setDepartments(json.data);
-          if (json.data.length > 0) {
-            setFormData((prev) => ({ ...prev, department: json.data[0].name }));
-          }
+    const controller = new AbortController();
+    const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1').replace(/\/+$/, '');
+    const query = new URLSearchParams({ page: String(departmentPage), pageSize: '10' });
+    setLoadingDepts(true);
+    setDepartmentError(false);
+    fetch(`${apiUrl}/public/departments?${query}`, { signal: controller.signal })
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok || !json.success || !Array.isArray(json.data) || json.data.length > 10) {
+          throw new Error('Could not load departments.');
+        }
+        if (controller.signal.aborted) return;
+        const entries: { id: string; name: string }[] = json.data;
+        setDepartments(entries);
+        setDepartmentTotalPages(json.pagination?.totalPages ?? 1);
+        if (departmentPage === 1 && entries.length > 0) {
+          setFormData((prev) => prev.department ? prev : { ...prev, department: entries[0].name });
         }
       })
-      .catch(() => {})
-      .finally(() => setLoadingDepts(false));
-  }, []);
+      .catch(() => { if (!controller.signal.aborted) setDepartmentError(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoadingDepts(false); });
+    return () => controller.abort();
+  }, [departmentPage, departmentAttempt]);
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -241,19 +254,33 @@ export default function EmployeeOnboardingPage() {
                     Department *
                   </label>
                   <select
+                    aria-label="Department"
                     value={formData.department}
                     onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                     className="w-full py-2.5 px-3.5 text-xs sm:text-sm rounded-xl border border-brandBorder bg-white focus:outline-none focus:border-primary"
                     required
                   >
-                    {loadingDepts ? (
-                      <option>Loading departments...</option>
-                    ) : (
-                      departments.map((d) => (
-                        <option key={d.id} value={d.name}>{d.name}</option>
-                      ))
+                    <option value="" disabled>{loadingDepts ? 'Loading departments…' : 'Select a department'}</option>
+                    {formData.department && !departments.some((d) => d.name === formData.department) && (
+                      <option value={formData.department}>{formData.department}</option>
                     )}
+                    {!loadingDepts && departments.map((d) => (
+                      <option key={d.id} value={d.name}>{d.name}</option>
+                    ))}
                   </select>
+                  {departmentError && <p role="alert" className="mt-1 text-xs text-red-600">
+                    Couldn’t load departments.{' '}
+                    <button type="button" className="underline" onClick={() => setDepartmentAttempt((n) => n + 1)}>Try again</button>
+                  </p>}
+                  {departmentTotalPages > 1 && (
+                    <nav aria-label="Department options pagination" className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                      <button type="button" className="underline disabled:opacity-50" disabled={loadingDepts || departmentPage <= 1}
+                        onClick={() => setDepartmentPage((page) => Math.max(page - 1, 1))}>Previous</button>
+                      <span>{departmentPage} of {departmentTotalPages}</span>
+                      <button type="button" className="underline disabled:opacity-50" disabled={loadingDepts || departmentPage >= departmentTotalPages}
+                        onClick={() => setDepartmentPage((page) => Math.min(departmentTotalPages, page + 1))}>Next</button>
+                    </nav>
+                  )}
                 </div>
 
                 <Input

@@ -15,12 +15,58 @@ const base = () => {
   return value + '/public/jobs';
 };
 
-export async function listPublicJobs(options?: { featured?: boolean }): Promise<PublicJob[]> {
-  const url = base() + (options?.featured ? '?featured=true' : '');
-  const res = await fetch(url, { cache: 'no-store' });
+export const PUBLIC_JOB_PAGE_SIZE = 10;
+
+export interface PublicJobListOptions {
+  q?: string;
+  department?: string;
+  employmentType?: string;
+  location?: string;
+  workMode?: string;
+  featured?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface PublicJobPage {
+  jobs: PublicJob[];
+  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+}
+
+export interface PublicJobFacets {
+  departments: string[];
+  employmentTypes: string[];
+  locations: string[];
+}
+
+export function publicJobsQuery(options: PublicJobListOptions = {}): string {
+  const query = new URLSearchParams({
+    page: String(options.page ?? 1),
+    pageSize: String(options.pageSize ?? PUBLIC_JOB_PAGE_SIZE),
+  });
+  for (const [key, value] of Object.entries(options)) {
+    if (key !== 'page' && key !== 'pageSize' && value !== undefined && value !== '') {
+      query.set(key, String(value));
+    }
+  }
+  return query.toString();
+}
+
+export async function listPublicJobs(query: string, signal?: AbortSignal): Promise<PublicJobPage> {
+  const res = await fetch(`${base()}?${query}`, { cache: 'no-store', signal });
   if (!res.ok) throw new Error('Could not load job listings.');
-  const body: { data: Array<Omit<PublicJob, 'status'>> } = await res.json();
-  return body.data.map(fromApi);
+  const body: { data: Array<Omit<PublicJob, 'status'>>; pagination: PublicJobPage['pagination'] } = await res.json();
+  if (!body.pagination || body.data.length > body.pagination.pageSize || body.pagination.pageSize > PUBLIC_JOB_PAGE_SIZE) {
+    throw new Error('Job pagination is unavailable.');
+  }
+  return { jobs: body.data.map(fromApi), pagination: body.pagination };
+}
+
+export async function getPublicJobFacets(signal?: AbortSignal): Promise<PublicJobFacets> {
+  const res = await fetch(`${base()}/facets/options`, { cache: 'no-store', signal });
+  if (!res.ok) throw new Error('Could not load job filter suggestions.');
+  const body: { data: PublicJobFacets } = await res.json();
+  return body.data;
 }
 
 export async function getPublicJob(id: string): Promise<PublicJob | null> {

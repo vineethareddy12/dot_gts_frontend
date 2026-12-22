@@ -15,8 +15,7 @@ import { JOB_APPLICATION_FORM_URL } from '../../../../config/integrations';
 import ScrollReveal from '../../../../components/motion/ScrollReveal';
 
 export default function FeaturedCareers() {
-  const { jobs, status, retry } = usePublicJobs(true);
-  const featuredJobs = jobs.slice(0, 3);
+  const { jobs: featuredJobs, status, retry } = usePublicJobs({ pageSize: 3, featured: true });
 
   return (
     <section id="featured-careers" className="py-24 lg:py-32 bg-softblue-50/70 text-brandText-primary relative border-t border-brandBorder overflow-hidden scroll-mt-24">

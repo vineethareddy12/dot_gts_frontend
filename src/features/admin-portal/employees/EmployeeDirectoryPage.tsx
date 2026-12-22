@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
   Users,
@@ -27,23 +27,27 @@ import {
   KeyRound
 } from 'lucide-react';
 import { PageHeader, Card, Badge, Button, Input, Modal, useToast } from '@/components/ui';
-import { adminEmployeeService, Employee, Department } from './services/employee.service';
+import { DepartmentSelect } from './components/DepartmentSelect';
+import { AdminPager, emptyPage } from '../components/AdminPager';
+import { adminEmployeeService, Employee } from './services/employee.service';
 import { IdCardModal } from './components/IdCardModal';
 
 export default function EmployeeDirectoryPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
+  const requestGeneration = useRef(0);
   
   // Filters
   const [search, setSearch] = useState('');
   const [selectedDept, setSelectedDept] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
+  const [pagination, setPagination] = useState(emptyPage);
+  const [revision, setRevision] = useState(0);
 
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [actionLoading, setActionLoading] = useState<Record<string, 'generate' | 'mail'>>({});
 
   // ID Management Modal (Auto-generate vs Manual)
   const [idModalTarget, setIdModalTarget] = useState<Employee | null>(null);
@@ -69,39 +73,55 @@ export default function EmployeeDirectoryPage() {
 
   const toast = useToast();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [empRes, deptRes] = await Promise.all([
-        adminEmployeeService.getEmployees({
-          search,
-          department: selectedDept,
-          status: selectedStatus,
-          page,
-          limit: 10,
-        }),
-        adminEmployeeService.getDepartments(),
-      ]);
-      setEmployees(empRes.employees);
-      setTotalPages(empRes.pagination.totalPages);
-      setTotalCount(empRes.pagination.total);
-      setDepartments(deptRes);
-    } catch (err: any) {
-      toast.error('Failed to load employees', err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [search, selectedDept, selectedStatus, page]);
+  const loadData = useCallback(() => {
+    requestGeneration.current++;
+    setRevision((value) => value + 1);
+  }, []);
+  const syncRow = (employee: Employee) => {
+    loadData();
+    setEmployees((rows) => rows.map((row) => row.id === employee.id ? { ...row, ...employee } : row));
+  };
+  const finishRowAction = (id: string) => setActionLoading((current) => {
+    const next = { ...current };
+    delete next[id];
+    return next;
+  });
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    const requestId = ++requestGeneration.current;
+    setLoading(true);
+    setRefreshError(false);
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await adminEmployeeService.getEmployees({
+          search, department: selectedDept, status: selectedStatus, page, pageSize: 10,
+        });
+        if (!active || requestId !== requestGeneration.current) return;
+        const lastPage = Math.max(1, result.pagination.totalPages);
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
+        setEmployees(result.employees);
+        setPagination(result.pagination);
+        setLoaded(true);
+        setLoading(false);
+      } catch (error) {
+        if (!active || requestId !== requestGeneration.current) return;
+        setRefreshError(true);
+        setLoading(false);
+        toast.error('Failed to load employees', error instanceof Error ? error.message : 'Please try again.');
+      }
+    }, 200);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [search, selectedDept, selectedStatus, page, revision]);
 
   // Open ID Modal for Approval or Code Edit
   const handleOpenIdModal = (emp: Employee) => {
     setIdModalTarget(emp);
     setIdMode('auto');
-    setManualCode(emp.employeeCode || `GTS-2026-000${employees.length + 1}`);
+    setManualCode(emp.employeeCode || '');
   };
 
   // Submit ID Modal (Approve or Update Code)
@@ -109,21 +129,22 @@ export default function EmployeeDirectoryPage() {
     if (!idModalTarget) return;
     setIsSavingId(true);
     try {
-      if (idModalTarget.status === 'PENDING') {
+      if (idModalTarget.status === 'PENDING' || idModalTarget.status === 'REJECTED') {
         const updated = await adminEmployeeService.approveEmployee(
           idModalTarget.id,
           idMode === 'manual' ? manualCode.trim().toUpperCase() : undefined
         );
-        toast.success('Employee Approved', `Assigned permanent ID: ${updated.employeeCode}`);
+        syncRow(updated);
+        toast.success(idModalTarget.status === 'REJECTED' ? 'Employee Re-approved' : 'Employee Approved', `Assigned permanent ID: ${updated.employeeCode}`);
       } else {
         const updated = await adminEmployeeService.assignOrUpdateCode(idModalTarget.id, {
           autoGenerate: idMode === 'auto',
           customCode: idMode === 'manual' ? manualCode.trim().toUpperCase() : undefined,
         });
+        syncRow(updated);
         toast.success('ID Updated', `Employee ID set to: ${updated.employeeCode}`);
       }
       setIdModalTarget(null);
-      loadData();
     } catch (err: any) {
       toast.error('Operation Failed', err.message);
     } finally {
@@ -136,11 +157,11 @@ export default function EmployeeDirectoryPage() {
     if (!rejectTarget) return;
     setIsRejecting(true);
     try {
-      await adminEmployeeService.rejectEmployee(rejectTarget.id, rejectReason.trim() || undefined);
+      const updated = await adminEmployeeService.rejectEmployee(rejectTarget.id, rejectReason.trim() || undefined);
+      syncRow(updated);
       toast.success('Application Rejected', `Employee ${rejectTarget.fullName} has been rejected.`);
       setRejectTarget(null);
       setRejectReason('');
-      loadData();
     } catch (err: any) {
       toast.error('Rejection Failed', err.message);
     } finally {
@@ -157,6 +178,7 @@ export default function EmployeeDirectoryPage() {
       toast.success('Employee Deleted', `Permanently removed ${deleteTarget.fullName} from database.`);
       setDeleteTarget(null);
       loadData();
+      setEmployees((rows) => rows.filter((row) => row.id !== deleteTarget.id));
     } catch (err: any) {
       toast.error('Deletion Failed', err.message);
     } finally {
@@ -180,20 +202,23 @@ export default function EmployeeDirectoryPage() {
   };
 
   const handleGenerateCard = async (emp: Employee) => {
-    setActionLoading(emp.id);
+    setActionLoading((current) => ({ ...current, [emp.id]: 'generate' }));
     try {
-      await adminEmployeeService.generateIdCard(emp.id);
-      toast.success('ID Card Generated', `Active digital ID card generated for ${emp.fullName}`);
+      const card = await adminEmployeeService.generateIdCard(emp.id);
       loadData();
+      setEmployees((rows) => rows.map((row) => row.id === emp.id ? {
+        ...row, idCardStatus: 'GENERATED', verificationToken: card.verificationToken,
+      } : row));
+      toast.success('ID Card Generated', `Active digital ID card generated for ${emp.fullName}`);
     } catch (err: any) {
       toast.error('Card generation failed', err.message);
     } finally {
-      setActionLoading(null);
+      finishRowAction(emp.id);
     }
   };
 
   const handleSendEmail = async (emp: Employee) => {
-    setActionLoading(`mail_${emp.id}`);
+    setActionLoading((current) => ({ ...current, [emp.id]: 'mail' }));
     try {
       const res = await adminEmployeeService.sendCardEmail(emp.id);
       toast.success('Email Dispatched', res.message || `Official pass sent to ${emp.email}`);
@@ -201,7 +226,7 @@ export default function EmployeeDirectoryPage() {
     } catch (err: any) {
       toast.error('Email failed', err.message);
     } finally {
-      setActionLoading(null);
+      finishRowAction(emp.id);
     }
   };
 
@@ -251,7 +276,7 @@ export default function EmployeeDirectoryPage() {
             />
             {search && (
               <button
-                onClick={() => setSearch('')}
+                onClick={() => { setSearch(''); setPage(1); }}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
               >
                 <X className="w-3.5 h-3.5" />
@@ -259,24 +284,17 @@ export default function EmployeeDirectoryPage() {
             )}
           </div>
 
-          <div>
-            <select
-              value={selectedDept}
-              onChange={(e) => {
-                setSelectedDept(e.target.value);
-                setPage(1);
-              }}
-              className="w-full py-2 px-3 text-xs rounded-xl border border-brandBorder bg-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-colors"
-            >
-              <option value="ALL">All Departments</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.name}>{d.name}</option>
-              ))}
-            </select>
-          </div>
+          <DepartmentSelect
+            label="Department"
+            value={selectedDept}
+            allowAll
+            onChange={(department) => { setSelectedDept(department); setPage(1); }}
+            className="w-full py-2 px-3 text-xs rounded-xl border border-brandBorder bg-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-colors"
+          />
 
           <div>
             <select
+              aria-label="Employee status"
               value={selectedStatus}
               onChange={(e) => {
                 setSelectedStatus(e.target.value);
@@ -296,9 +314,13 @@ export default function EmployeeDirectoryPage() {
       </Card>
 
       {/* Employee Data Table */}
+      {refreshError && <p role="alert" className="text-xs text-red-700">
+        {loaded ? 'Couldn’t refresh employees. Showing the last loaded results.' : 'Couldn’t load employees.'}
+        {' '}<button type="button" onClick={loadData} className="underline">Try again</button>
+      </p>}
       <Card padding="none" className="overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs" aria-busy={loading}>
             <thead className="bg-slate-50 border-b border-brandBorder text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
               <tr>
                 <th className="py-3 px-4">Employee</th>
@@ -311,7 +333,7 @@ export default function EmployeeDirectoryPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-brandBorder">
-              {loading ? (
+              {!loaded && loading ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
                     Loading employees...
@@ -320,7 +342,7 @@ export default function EmployeeDirectoryPage() {
               ) : employees.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
-                    No employees found matching the selected filters.
+                    {refreshError ? 'No results available.' : 'No employees found matching the selected filters.'}
                   </td>
                 </tr>
               ) : (
@@ -414,7 +436,7 @@ export default function EmployeeDirectoryPage() {
                       ) : (
                         <button
                           onClick={() => handleGenerateCard(emp)}
-                          disabled={actionLoading === emp.id || !emp.employeeCode}
+                          disabled={Boolean(actionLoading[emp.id]) || !emp.employeeCode}
                           className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary border border-slate-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                           title={emp.employeeCode ? "Generate digital ID card" : "Approve employee to issue ID code first"}
                         >
@@ -435,7 +457,7 @@ export default function EmployeeDirectoryPage() {
                               variant="primary"
                               leftIcon={<UserCheck className="w-3.5 h-3.5" />}
                               onClick={() => handleOpenIdModal(emp)}
-                              disabled={actionLoading === emp.id}
+                              disabled={Boolean(actionLoading[emp.id])}
                             >
                               Approve
                             </Button>
@@ -483,9 +505,9 @@ export default function EmployeeDirectoryPage() {
                               title={`Send official digital ID card email to ${emp.email}`}
                               leftIcon={<Mail className="w-3.5 h-3.5 text-sky-600" />}
                               onClick={() => handleSendEmail(emp)}
-                              disabled={actionLoading === `mail_${emp.id}`}
+                              disabled={Boolean(actionLoading[emp.id])}
                             >
-                              {actionLoading === `mail_${emp.id}` ? 'Sending...' : emp.emailStatus === 'SENT' ? 'Resend' : 'Email'}
+                              {actionLoading[emp.id] === 'mail' ? 'Sending...' : emp.emailStatus === 'SENT' ? 'Resend' : 'Email'}
                             </Button>
                           </div>
                         )}
@@ -507,42 +529,19 @@ export default function EmployeeDirectoryPage() {
           </table>
         </div>
 
-        {/* Pagination Bar */}
-        <div className="p-3 bg-slate-50 border-t border-brandBorder flex items-center justify-between text-xs text-slate-500">
-          <span>Showing {employees.length} of {totalCount} employees</span>
-          <div className="flex items-center gap-1">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </Button>
-            <span className="px-2 text-brandText-primary font-bold">
-              Page {page} of {totalPages || 1}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
+        <AdminPager data={pagination} loading={loading} label="employees" onPage={setPage} />
       </Card>
 
       {/* Employee ID Management Modal (Auto vs Manual Assignment) */}
       <Modal
         open={!!idModalTarget}
         onClose={() => setIdModalTarget(null)}
-        title={idModalTarget?.status === 'PENDING' ? 'Approve Employee & Assign ID' : 'Manage Employee ID'}
+        title={idModalTarget?.status === 'REJECTED' ? 'Re-approve Employee & Issue ID'
+          : idModalTarget?.status === 'PENDING' ? 'Approve Employee & Assign ID' : 'Manage Employee ID'}
         description={
-          idModalTarget
-            ? `Configure the official corporate ID code for ${idModalTarget.fullName}`
-            : undefined
+          idModalTarget?.status === 'REJECTED'
+            ? `Restore ${idModalTarget.fullName} to Active and issue their digital ID card.`
+            : idModalTarget ? `Configure the official corporate ID code for ${idModalTarget.fullName}` : undefined
         }
         size="md"
         footer={
@@ -558,6 +557,8 @@ export default function EmployeeDirectoryPage() {
             >
               {isSavingId
                 ? 'Saving...'
+                : idModalTarget?.status === 'REJECTED'
+                ? 'Re-approve & Issue ID'
                 : idModalTarget?.status === 'PENDING'
                 ? 'Approve & Issue ID'
                 : 'Update ID Code'}
@@ -604,14 +605,18 @@ export default function EmployeeDirectoryPage() {
                   <div>
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-bold text-brandText-primary">
-                        Auto-generate Next Sequential ID
+                        {idModalTarget.status === 'REJECTED' && idModalTarget.employeeCode
+                          ? 'Keep Existing Employee ID'
+                          : 'Auto-generate Next Sequential ID'}
                       </span>
                       <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded">
                         Recommended
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1">
-                      Scans existing employees and automatically allocates the next clean sequential code (e.g. <span className="font-mono font-semibold text-primary">GTS-2026-0001</span>), cleanly filling any gaps left by deleted records.
+                      {idModalTarget.status === 'REJECTED' && idModalTarget.employeeCode
+                        ? <>Reissue the card with existing code <span className="font-mono font-semibold text-primary">{idModalTarget.employeeCode}</span>.</>
+                        : <>Automatically allocates the next available employee code.</>}
                     </p>
                   </div>
                 </div>

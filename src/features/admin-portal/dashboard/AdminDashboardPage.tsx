@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { PageHeader, Card, Badge, Button, Skeleton, Modal, useToast } from '@/components/ui';
 import { adminDashboardService as dashboardService } from '@/features/admin-portal/dashboard/services/adminDashboard.service';
+import { AdminPager, emptyPage } from '../components/AdminPager';
 import { DashboardMetrics, ActivityLogItem } from '@/types/admin';
 import { useAdminAuth } from '@/features/admin-portal/auth/context/AdminAuthContext';
 
@@ -21,30 +22,56 @@ export default function AdminDashboardPage() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [activities, setActivities] = useState<ActivityLogItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activityLoading, setActivityLoading] = useState(true);
+  const [activityError, setActivityError] = useState(false);
+  const [activityPage, setActivityPage] = useState(1);
+  const [activityMeta, setActivityMeta] = useState(emptyPage);
+  const [modalLoading, setModalLoading] = useState(false);
+  const [modalError, setModalError] = useState(false);
+  const [modalPage, setModalPage] = useState(1);
+  const [modalMeta, setModalMeta] = useState(emptyPage);
+  const [modalActivities, setModalActivities] = useState<ActivityLogItem[]>([]);
+  const [revision, setRevision] = useState(0);
   const [selectedKpi, setSelectedKpi] = useState<string | null>(null);
 
   const { user } = useAdminAuth();
   const toast = useToast();
 
-  const loadData = async () => {
+  useEffect(() => {
+    let current = true;
     setLoading(true);
-    try {
-      const [m, a] = await Promise.all([
-        dashboardService.getMetrics(),
-        dashboardService.getRecentActivities(),
-      ]);
-      setMetrics(m);
-      setActivities(a);
-    } catch (err: any) {
-      toast.error('Data Load Error', err?.message || 'Could not fetch dashboard metrics.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    dashboardService.getMetrics().then((result) => {
+      if (current) { setMetrics(result); setLoading(false); }
+    }, () => { if (current) { setLoading(false); toast.error('Data Load Error', 'Could not fetch dashboard metrics.'); } });
+    return () => { current = false; };
+  }, [revision]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    let current = true;
+    setActivityLoading(true);
+    setActivityError(false);
+    dashboardService.getRecentActivities(activityPage).then((result) => {
+      if (!current) return;
+      const lastPage = Math.max(1, result.pagination.totalPages);
+      if (activityPage > lastPage) { setActivityPage(lastPage); return; }
+      setActivities(result.data); setActivityMeta(result.pagination); setActivityLoading(false);
+    }, () => { if (current) { setActivityError(true); setActivityLoading(false); } });
+    return () => { current = false; };
+  }, [activityPage, revision]);
+
+  useEffect(() => {
+    if (selectedKpi !== 'events' && selectedKpi !== 'logins') return;
+    let current = true;
+    setModalLoading(true);
+    setModalError(false);
+    dashboardService.getRecentActivities(modalPage, selectedKpi === 'logins' ? 'logins' : 'all').then((result) => {
+      if (!current) return;
+      const lastPage = Math.max(1, result.pagination.totalPages);
+      if (modalPage > lastPage) { setModalPage(lastPage); return; }
+      setModalActivities(result.data); setModalMeta(result.pagination); setModalLoading(false);
+    }, () => { if (current) { setModalError(true); setModalLoading(false); } });
+    return () => { current = false; };
+  }, [selectedKpi, modalPage, revision]);
 
   const kpiCards = [
     {
@@ -96,7 +123,7 @@ export default function AdminDashboardPage() {
             size="sm"
             variant="outline"
             leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
-            onClick={loadData}
+            onClick={() => setRevision((value) => value + 1)}
             disabled={loading}
           >
             Refresh
@@ -112,7 +139,7 @@ export default function AdminDashboardPage() {
             return (
               <div
                 key={kpi.id}
-                onClick={() => setSelectedKpi(kpi.id)}
+                onClick={() => { setModalPage(1); setModalActivities([]); setModalMeta(emptyPage); setSelectedKpi(kpi.id); }}
                 className="cursor-pointer group"
                 role="button"
                 tabIndex={0}
@@ -159,12 +186,14 @@ export default function AdminDashboardPage() {
         </div>
 
         <Card padding="none" className="divide-y divide-brandBorder overflow-hidden">
-          {loading ? (
+          {activityLoading ? (
             <div className="p-6 space-y-4">
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
             </div>
+          ) : activityError ? (
+            <p role="alert" className="p-6 text-sm text-red-700">Couldn’t load recent activity.</p>
           ) : activities.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-400">
               No recent activity recorded.
@@ -197,6 +226,7 @@ export default function AdminDashboardPage() {
               </div>
             ))
           )}
+          {!activityError && <AdminPager data={activityMeta} loading={activityLoading} label="activity records" onPage={setActivityPage} />}
         </Card>
       </div>
 
@@ -263,11 +293,11 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {(selectedKpi === 'events' || selectedKpi === 'logins') && (
+          {(selectedKpi === 'events' || selectedKpi === 'logins') && (<>
             <div className="space-y-2 max-h-64 overflow-y-auto divide-y divide-brandBorder">
-              {activities
-                .filter((a) => (selectedKpi === 'logins' ? a.action.includes('LOGIN') : true))
-                .map((act) => (
+              {modalLoading && <p role="status">Loading records…</p>}
+              {modalError && <p role="alert">Couldn’t load records.</p>}
+              {!modalLoading && !modalError && modalActivities.map((act) => (
                   <div key={act.id} className="pt-2 pb-2 flex items-start justify-between gap-2">
                     <div>
                       <p className="text-xs font-semibold text-brandText-primary">{act.details || act.targetTitle}</p>
@@ -278,11 +308,12 @@ export default function AdminDashboardPage() {
                     </span>
                   </div>
                 ))}
-              {activities.length === 0 && (
+              {!modalLoading && !modalError && modalActivities.length === 0 && (
                 <p className="text-xs text-slate-400 py-4 text-center">No records found.</p>
               )}
             </div>
-          )}
+            {!modalError && <AdminPager data={modalMeta} loading={modalLoading} label="audit records" onPage={setModalPage} />}
+          </>)}
 
           <div className="pt-2 flex justify-end">
             <Button size="sm" variant="outline" onClick={() => setSelectedKpi(null)}>

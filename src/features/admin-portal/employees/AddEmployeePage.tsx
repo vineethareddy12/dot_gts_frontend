@@ -1,18 +1,17 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, CheckCircle, Upload, Camera } from 'lucide-react';
 import { PageHeader, Card, Button, Input, useToast } from '@/components/ui';
-import { adminEmployeeService, Department } from './services/employee.service';
+import { DepartmentSelect } from './components/DepartmentSelect';
+import { adminEmployeeService } from './services/employee.service';
 
 export default function AddEmployeePage() {
   const router = useRouter();
   const toast = useToast();
 
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [loadingDepts, setLoadingDepts] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
@@ -29,16 +28,6 @@ export default function AddEmployeePage() {
     location: 'Bengaluru Corporate Office',
     avatarUrl: '',
   });
-
-  useEffect(() => {
-    adminEmployeeService.getDepartments().then((d) => {
-      setDepartments(d);
-      if (d.length > 0) {
-        setFormData((prev) => ({ ...prev, department: d[0].name }));
-      }
-      setLoadingDepts(false);
-    });
-  }, []);
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -168,25 +157,13 @@ export default function AddEmployeePage() {
               required
             />
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Department *
-              </label>
-              <select
-                value={formData.department}
-                onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                className="w-full py-2.5 px-3.5 text-xs sm:text-sm rounded-xl border border-brandBorder bg-white focus:outline-none focus:border-primary"
-                required
-              >
-                {loadingDepts ? (
-                  <option>Loading departments...</option>
-                ) : (
-                  departments.map((d) => (
-                    <option key={d.id} value={d.name}>{d.name}</option>
-                  ))
-                )}
-              </select>
-            </div>
+            <DepartmentSelect
+              label="Department *"
+              value={formData.department}
+              disabled={submitting}
+              onChange={(department) => setFormData((previous) => ({ ...previous, department }))}
+              className="w-full py-2.5 px-3.5 text-xs sm:text-sm rounded-xl border border-brandBorder bg-white focus:outline-none focus:border-primary"
+            />
 
             <Input
               label="Job Title / Designation *"

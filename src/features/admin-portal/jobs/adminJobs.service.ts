@@ -1,3 +1,4 @@
+import type { PageMeta } from '../components/AdminPager';
 import { apiClient } from '@/services/api/apiClient';
 
 export type JobFields = {
@@ -26,12 +27,26 @@ export type AdminJob = JobFields & {
   updatedAt: string;
 };
 
+export type AdminJobSummary = Pick<AdminJob, 'id' | 'title' | 'department' | 'employmentType' |
+  'location' | 'workMode' | 'status' | 'isExpired' | 'isFeatured' | 'deadline'>;
+export type JobStatusCounts = Record<'all' | 'draft' | 'published' | 'expired' | 'closed', number>;
+export type JobsPage = {
+  data: AdminJobSummary[];
+  pagination: PageMeta;
+  statusCounts: JobStatusCounts;
+  facets: { departments: string[]; locations: string[] };
+};
+
 type Payload<T> = { data: T };
 const path = '/admin/jobs';
 const jobPath = (id: string) => path + '/' + encodeURIComponent(id);
 
 export const adminJobs = {
-  list: async () => (await apiClient.get<Payload<AdminJob[]>>(path, { cache: 'no-store' })).data,
+  list: (page: number, filters: Record<string, string>) => {
+    const params = new URLSearchParams({ page: String(page), pageSize: '10' });
+    for (const [name, value] of Object.entries(filters)) if (value.trim()) params.set(name, value.trim());
+    return apiClient.get<JobsPage>(path + '?' + params.toString(), { cache: 'no-store' });
+  },
   get: async (id: string) => (await apiClient.get<Payload<AdminJob>>(jobPath(id), { cache: 'no-store' })).data,
   create: async (fields: JobFields) => (await apiClient.post<Payload<AdminJob>>(path, fields)).data,
   update: async (id: string, fields: JobFields) => (await apiClient.patch<Payload<AdminJob>>(jobPath(id), fields)).data,

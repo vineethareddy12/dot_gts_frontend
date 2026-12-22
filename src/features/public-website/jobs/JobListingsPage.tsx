@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Briefcase,
@@ -14,54 +14,48 @@ import {
   ChevronRight,
   ExternalLink
 } from 'lucide-react';
-import { usePublicJobs } from './services/usePublicJobs';
+import { usePublicJobs, usePublicJobFacets } from './services/usePublicJobs';
+import { PUBLIC_JOB_PAGE_SIZE } from './services/publicJobs.service';
 import { JOB_APPLICATION_FORM_URL } from '../../../config/integrations';
 import PageSEO from '../../../components/common/PageSEO';
 import ScrollReveal from '../../../components/motion/ScrollReveal';
 
 export default function JobListingsPage() {
   const [searchTerm, setSearchTerm] = useState('');
-  const [departmentFilter, setDepartmentFilter] = useState('All');
-  const [typeFilter, setTypeFilter] = useState('All');
-  const [modeFilter, setModeFilter] = useState('All');
-  const [locationFilter, setLocationFilter] = useState('All');
-  const { jobs, status, retry } = usePublicJobs();
+  const [departmentFilter, setDepartmentFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [modeFilter, setModeFilter] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 6;
+  const facets = usePublicJobFacets();
+  const { jobs, pagination, status, retry } = usePublicJobs({
+    page: currentPage,
+    pageSize: PUBLIC_JOB_PAGE_SIZE,
+    q: searchTerm.trim(),
+    department: departmentFilter.trim(),
+    employmentType: typeFilter.trim(),
+    workMode: modeFilter,
+    location: locationFilter.trim(),
+  });
+  const totalPages = pagination?.totalPages ?? 0;
+  const total = pagination?.total ?? 0;
+  const limit = pagination?.pageSize ?? PUBLIC_JOB_PAGE_SIZE;
+  const hasActiveFilters = Boolean(searchTerm.trim() || departmentFilter.trim() || typeFilter.trim() ||
+    modeFilter || locationFilter.trim());
 
-  const departments = ['All', ...Array.from(new Set(jobs.map(j => j.department)))];
-  const employmentTypes = ['All', ...Array.from(new Set(jobs.map(j => j.employmentType)))];
-  const locations = ['All', ...Array.from(new Set(jobs.map(j => j.location)))];
-  const workModes = ['All', 'Hybrid', 'On-site', 'Remote'];
-
-  const filteredJobs = useMemo(() => {
-    return jobs.filter((job) => {
-      if (locationFilter !== 'All' && job.location !== locationFilter) return false;
-      if (departmentFilter !== 'All' && job.department !== departmentFilter) return false;
-      if (typeFilter !== 'All' && job.employmentType !== typeFilter) return false;
-      if (modeFilter !== 'All' && job.workMode !== modeFilter) return false;
-
-      if (searchTerm.trim() !== '') {
-        const query = searchTerm.toLowerCase();
-        const matchesTitle = job.title.toLowerCase().includes(query);
-        const matchesSummary = job.summary.toLowerCase().includes(query);
-        const matchesSkills = job.technicalSkills.some(s => s.toLowerCase().includes(query));
-        if (!matchesTitle && !matchesSummary && !matchesSkills) return false;
-      }
-
-      return true;
-    });
-  }, [searchTerm, departmentFilter, typeFilter, modeFilter, locationFilter, jobs]);
-
-  const totalPages = Math.ceil(filteredJobs.length / itemsPerPage) || 1;
-  const paginatedJobs = filteredJobs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  // If the last matching jobs were closed while browsing, return to a valid page.
+  useEffect(() => {
+    if (status === 'ready' && currentPage > Math.max(totalPages, 1)) {
+      setCurrentPage(Math.max(totalPages, 1));
+    }
+  }, [currentPage, status, totalPages]);
 
   const resetFilters = () => {
     setSearchTerm('');
-    setDepartmentFilter('All');
-    setTypeFilter('All');
-    setModeFilter('All');
-    setLocationFilter('All');
+    setDepartmentFilter('');
+    setTypeFilter('');
+    setModeFilter('');
+    setLocationFilter('');
     setCurrentPage(1);
   };
 
@@ -127,6 +121,8 @@ export default function JobListingsPage() {
                 <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
+                  aria-label="Search jobs by title or skill"
+                  maxLength={150}
                   placeholder="Search by role title or skill (e.g. React, Node, Cloud, Quality, Intern)..."
                   value={searchTerm}
                   onChange={(e) => {
@@ -137,83 +133,54 @@ export default function JobListingsPage() {
                 />
               </div>
 
-              {/* Filter Select Controls */}
+              {/* Filter controls: bounded suggestions never restrict the searchable values. */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {([
+                  { key: 'department', label: 'Department', options: facets?.departments, value: departmentFilter, setValue: setDepartmentFilter },
+                  { key: 'type', label: 'Employment Type', options: facets?.employmentTypes, value: typeFilter, setValue: setTypeFilter },
+                  { key: 'location', label: 'Location', options: facets?.locations, value: locationFilter, setValue: setLocationFilter },
+                ]).map(({ key, label, options, value, setValue }) => (
+                  <div key={key}>
+                    <label htmlFor={`public-job-${key}`} className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
+                      {label}
+                    </label>
+                    <input
+                      id={`public-job-${key}`}
+                      type="text"
+                      list={`public-job-${key}-options`}
+                      placeholder="All"
+                      maxLength={150}
+                      value={value}
+                      onChange={(e) => { setValue(e.target.value); setCurrentPage(1); }}
+                      className="w-full px-3.5 py-2.5 bg-white border border-brandBorder rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary text-brandText-primary"
+                    />
+                    <datalist id={`public-job-${key}-options`}>
+                      {(options ?? []).map((option) => <option key={option} value={option} />)}
+                    </datalist>
+                  </div>
+                ))}
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
-                    Department
-                  </label>
-                  <select
-                    value={departmentFilter}
-                    onChange={(e) => {
-                      setDepartmentFilter(e.target.value);
-                      setCurrentPage(1);
-                    }}
-                    className="w-full px-3.5 py-2.5 bg-white border border-brandBorder rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary text-brandText-primary"
-                  >
-                    {departments.map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
-                    Employment Type
-                  </label>
-                  <select
-                    value={typeFilter}
-                    onChange={(e) => {
-                      setTypeFilter(e.target.value);
-                      setCurrentPage(1);
-                    }}
-                    className="w-full px-3.5 py-2.5 bg-white border border-brandBorder rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary text-brandText-primary"
-                  >
-                    {employmentTypes.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
+                  <label htmlFor="public-job-mode" className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
                     Work Mode
                   </label>
                   <select
+                    id="public-job-mode"
                     value={modeFilter}
-                    onChange={(e) => {
-                      setModeFilter(e.target.value);
-                      setCurrentPage(1);
-                    }}
+                    onChange={(e) => { setModeFilter(e.target.value); setCurrentPage(1); }}
                     className="w-full px-3.5 py-2.5 bg-white border border-brandBorder rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary text-brandText-primary"
                   >
-                    {workModes.map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1.5">
-                    Location
-                  </label>
-                  <select
-                    value={locationFilter}
-                    onChange={(e) => {
-                      setLocationFilter(e.target.value);
-                      setCurrentPage(1);
-                    }}
-                    className="w-full px-3.5 py-2.5 bg-white border border-brandBorder rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary text-brandText-primary"
-                  >
-                    {locations.map((value) => <option key={value} value={value}>{value}</option>)}
+                    <option value="">All</option>
+                    {['Hybrid', 'On-site', 'Remote'].map((mode) => <option key={mode} value={mode}>{mode}</option>)}
                   </select>
                 </div>
               </div>
 
               {/* Filter Reset Button */}
               <div className="mt-5 pt-4 border-t border-brandBorder/80 flex items-center justify-between">
-                <span className="text-xs text-brandText-secondary font-medium">
-                  {status === "ready" ? <>Showing <strong>{filteredJobs.length}</strong> matching vacancies</> : null}
+                <span className="text-xs text-brandText-secondary font-medium" role="status">
+                  {status === "ready" && (total > 0 && jobs.length > 0
+                    ? <>Showing <strong>{(currentPage - 1) * limit + 1}–{(currentPage - 1) * limit + jobs.length}</strong> of <strong>{total}</strong> matching vacancies</>
+                    : total === 0 ? "0 matching vacancies" : null)}
                 </span>
                 <button
                   type="button"
@@ -228,9 +195,9 @@ export default function JobListingsPage() {
           </ScrollReveal>
 
           {/* 3. Job Cards Grid */}
-          {status === "loading" ? <p role="status">Loading vacancies…</p> : status === "error" ? <div role="alert">Couldn’t load vacancies. <button type="button" onClick={retry} className="underline">Try again</button></div> : paginatedJobs.length > 0 ? (
+          {status === "loading" ? <p role="status">Loading vacancies…</p> : status === "error" ? <div role="alert">Couldn’t load vacancies. <button type="button" onClick={retry} className="underline">Try again</button></div> : jobs.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 mb-12">
-              {paginatedJobs.map((job, idx) => {
+              {jobs.map((job, idx) => {
                 const isOpen = job.status === 'open';
 
                 return (
@@ -325,7 +292,7 @@ export default function JobListingsPage() {
               <Search className="w-10 h-10 text-slate-400 mx-auto mb-3" />
               <h3 className="text-lg font-bold text-brandText-primary">No Matching Vacancies Found</h3>
               <p className="text-xs text-brandText-secondary mt-1 max-w-sm mx-auto">
-                {jobs.length === 0 ? 'No vacancies are open right now. Please check back later.' : 'Try clearing a filter or searching for another keyword.'}
+                {hasActiveFilters ? 'Try clearing a filter or searching for another keyword.' : 'No vacancies are open right now. Please check back later.'}
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 <button
@@ -341,25 +308,26 @@ export default function JobListingsPage() {
           )}
 
           {/* 4. Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-2 pt-8">
-              {Array.from({ length: totalPages }).map((_, pIdx) => {
-                const pageNum = pIdx + 1;
-                return (
-                  <button
-                    key={pageNum}
-                    onClick={() => setCurrentPage(pageNum)}
-                    className={`w-9 h-9 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      currentPage === pageNum
-                        ? 'bg-primary text-white shadow-sm'
-                        : 'bg-white border border-brandBorder text-brandText-primary hover:bg-softblue-50'
-                    }`}
-                  >
-                    {pageNum}
-                  </button>
-                );
-              })}
-            </div>
+          {status === 'ready' && totalPages > 1 && (
+            <nav aria-label="Job listings pagination" className="flex flex-wrap items-center justify-center gap-3 pt-8">
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((page) => Math.max(page - 1, 1))}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-brandBorder hover:bg-softblue-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              <span className="text-xs font-medium text-brandText-secondary">Page {currentPage} of {totalPages}</span>
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((page) => Math.min(page + 1, totalPages))}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-brandBorder hover:bg-softblue-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+            </nav>
           )}
 
         </div>
