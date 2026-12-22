@@ -1,0 +1,79 @@
+# ── Logs ──────────────────────────────────────────────────────────────
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ── Build output ───────────────────────────────────────────────────────
+node_modules
+dist
+dist-ssr
+.next
+out
+
+# ── Environment files — NEVER commit these ─────────────────────────────
+.env
+.env.local
+.env.development
+.env.development.local
+.env.test
+.env.test.local
+.env.production
+.env.production.local
+.env.staging
+.env.staging.local
+.env.*.local
+*.env
+*.env.*
+!.env.example
+
+# ── Large binary media files (store in public or CDN) ───────────────────
+src/assets/**/*.mp4
+src/assets/**/*.zip
+src/assets/**/*.tar.gz
+
+# ── Vite local overrides ───────────────────────────────────────────────
+*.local
+vite.config.local.*
+
+# ── OS / Editor files ──────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ── VSCode (allow shared settings, block personal) ─────────────────────
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+.idea
+
+# ── Coverage & test artifacts ──────────────────────────────────────────
+coverage
+*.lcov
+.nyc_output
+
+# ── TypeScript / Build cache ───────────────────────────────────────────
+*.tsbuildinfo
+
+# ── Misc ───────────────────────────────────────────────────────────────
+.cache
+.parcel-cache
+.turbo
+
+# Local-only files
+.env*
+!.env.example
+node_modules/
+.next*/
+dist/
+uploads/
+*.tsbuildinfo
