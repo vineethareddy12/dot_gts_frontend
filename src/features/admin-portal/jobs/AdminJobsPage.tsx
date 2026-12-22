@@ -183,7 +183,7 @@ export default function AdminJobsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/careers" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">Careers page <ArrowUpRight size={15} aria-hidden="true" /></Link>
-          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#0b2146] shadow-sm hover:bg-blue-50 disabled:opacity-50" disabled={busy} onClick={newDraft}><Plus size={17} aria-hidden="true" /> Create Job</button>
+          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#0b2146] shadow-sm hover:bg-blue-50 disabled:opacity-50" disabled={busy || mode === 'edit'} onClick={newDraft}><Plus size={17} aria-hidden="true" /> Create Job</button>
         </div>
       </div>
     </header>
@@ -201,7 +201,7 @@ export default function AdminJobsPage() {
     {notice && <p role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
 
     {mode === 'edit' && <section className="rounded-2xl border border-brandBorder bg-white p-5 shadow-sm sm:p-7" aria-labelledby="editor-title">
-      <div className="mb-6 border-b border-brandBorder pb-4"><p className="text-xs font-bold uppercase tracking-wider text-primary">{active ? 'Editor' : 'Private draft'}</p><h2 id="editor-title" className="mt-1 text-2xl font-bold text-navy-950">{active ? 'Edit vacancy' : 'Create a job draft'}</h2><p className="mt-1 text-sm text-slate-600">Fill in the role details and review the preview before publishing.</p></div>
+      <div className="mb-6 border-b border-brandBorder pb-4"><p className="text-xs font-bold uppercase tracking-wider text-primary">{active ? 'Editor' : 'Private draft'}</p><h2 id="editor-title" className="mt-1 text-2xl font-bold text-navy-950">{active ? 'Edit vacancy' : 'Create a job draft'}</h2><p className="mt-1 text-sm text-slate-600">Fill in the role details and review the preview before publishing.</p><a href="#vacancy-list" className="mt-3 inline-block text-sm font-semibold text-primary underline underline-offset-4">View existing job postings</a></div>
       <form className="space-y-6" onSubmit={save}>
         <fieldset className="grid min-w-0 gap-4 rounded-2xl border border-brandBorder bg-slate-50/60 p-4 md:grid-cols-2 sm:p-5">
           <legend className="px-2 text-sm font-bold text-navy-950">01 · Role details</legend>
@@ -245,8 +245,9 @@ export default function AdminJobsPage() {
         </label>
         <label className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-950">
           <input type="checkbox" checked={editor.isFeatured} onChange={(e) => setField('isFeatured', e.target.checked)} />
-          Feature on the homepage after publishing
+          Show on the homepage (optional)
         </label>
+        <p className="text-xs text-slate-600 md:col-span-2">Published jobs appear on Careers either way. This only adds homepage visibility while the job is open.</p>
         </fieldset>
         <fieldset className="grid min-w-0 gap-4 rounded-2xl border border-brandBorder p-4 sm:p-5">
           <legend className="px-2 text-sm font-bold text-navy-950">02 · Public job description</legend>
@@ -268,8 +269,8 @@ export default function AdminJobsPage() {
       </form>
     </section>}
 
-    {mode !== 'edit' && <section className="overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-sm" aria-label="Vacancy list">
-      <div className="px-5 pt-5"><h2 ref={listHeading} tabIndex={-1} className="text-lg font-bold text-navy-950">Vacancy list</h2><p className="mt-0.5 text-sm text-slate-600">Find a posting or open it to manage its visibility.</p></div>
+    <section id="vacancy-list" className="scroll-mt-24 overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-sm" aria-label="Vacancy list">
+      <div className="px-5 pt-5"><h2 ref={listHeading} tabIndex={-1} className="text-lg font-bold text-navy-950">Vacancy list</h2><p className="mt-0.5 text-sm text-slate-600">{mode === 'edit' ? 'Your existing postings stay visible here. Save or cancel the form before opening another job.' : 'Find a posting or open it to manage its visibility.'}</p></div>
       <div className="flex flex-wrap items-end gap-3 border-b border-brandBorder p-5">
         <label className="flex-1 min-w-52 space-y-1 text-sm font-semibold"><span>Search jobs</span>
           <span className="relative block"><Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500" /><input className={`${inputClass} pl-9`} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title, skill, department, or location" /></span>
@@ -306,7 +307,7 @@ export default function AdminJobsPage() {
         <span className="rounded-2xl bg-blue-50 p-4 text-blue-700"><Briefcase size={24} aria-hidden="true" /></span>
         <h3 className="mt-4 text-lg font-bold text-navy-950">{jobs.length ? 'No matching jobs' : 'No job postings yet'}</h3>
         <p className="mt-1 max-w-sm text-sm text-slate-600">{jobs.length ? 'Clear the filters or try a different search.' : 'Start with a private draft. Candidates won’t see it until you publish.'}</p>
-        {jobs.length ? <button type="button" className={`${outline} mt-5`} onClick={clearFilters}>Clear filters</button> : <button type="button" className={`${primary} mt-5`} onClick={newDraft} disabled={busy}>Create first job</button>}
+        {jobs.length ? <button type="button" className={`${outline} mt-5`} onClick={clearFilters}>Clear filters</button> : <button type="button" className={`${primary} mt-5`} onClick={newDraft} disabled={busy || mode === 'edit'}>Create first job</button>}
       </div>}
       {listState === 'ready' && matching.length > 0 && <div className="overflow-x-auto">
         <table className="w-full md:min-w-[660px] text-left text-sm">
@@ -320,13 +321,13 @@ export default function AdminJobsPage() {
             <td className="p-3 font-semibold"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs ring-1 ring-inset ${statusStyles[displayStatus(job)]}`}>{displayStatus(job)}</span>{job.isFeatured && <div className="text-xs text-slate-600">Featured</div>}</td>
             <td className="p-3 md:whitespace-nowrap"><span className="md:hidden">Deadline: </span>{job.deadline ?? 'None'}</td>
             <td className="col-span-2 p-2 md:p-3"><div className="flex flex-wrap gap-2">
-              <button type="button" className={outline} disabled={busy} onClick={() => void open(job, 'preview')} aria-label={`Preview ${job.title}`}>Preview</button>
-              <button type="button" className={outline} disabled={busy} onClick={() => void open(job, 'edit')} aria-label={`Edit ${job.title}`}>Edit</button>
+              <button type="button" className={outline} disabled={busy || mode === 'edit'} onClick={() => void open(job, 'preview')} aria-label={`Preview ${job.title}`}>Preview</button>
+              <button type="button" className={outline} disabled={busy || mode === 'edit'} onClick={() => void open(job, 'edit')} aria-label={`Edit ${job.title}`}>Edit</button>
             </div></td>
           </tr>)}</tbody>
         </table>
       </div>}
-    </section>}
+    </section>
 
     {mode === 'preview' && active && <section className="rounded-2xl border border-brandBorder bg-white p-5 shadow-sm sm:p-7" aria-labelledby="preview-title">
       <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:p-6">
