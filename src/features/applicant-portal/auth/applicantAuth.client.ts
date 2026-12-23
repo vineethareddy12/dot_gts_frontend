@@ -31,8 +31,8 @@ async function post(action: string, body: Record<string, string>) {
 }
 
 export const applicantAuth = {
-  async register(fullName: string, email: string, password: string) {
-    const result = await post('register', { fullName: fullName.trim(), email: email.trim(), password });
+  async register(fullName: string, email: string, password: string, phone: string) {
+    const result = await post('register', { fullName: fullName.trim(), email: email.trim(), password, phone: phone.trim() });
     if (!isApplicantAccount(result.data)) throw new Error(message('register', 503));
     return result.data;
   },

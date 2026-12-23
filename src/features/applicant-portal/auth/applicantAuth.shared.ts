@@ -18,3 +18,7 @@ export function validateNewApplicantPassword(value: string) {
   if (new TextEncoder().encode(value).length > 72) return 'This password is too long. Try a shorter password.';
   return '';
 }
+
+export const isApplicantPhone = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length <= 24 &&
+  /^\+?[0-9 .()-]+$/.test(value.trim()) && /^\d{7,15}$/.test(value.replace(/\D/g, ''));

@@ -7,6 +7,7 @@ import {
   actionError, ApplicantWorkspaceError, applicantWorkspace as api, MAX_DOCUMENT_SIZE,
   type ApplicantDocument, type ApplicationDetail, type DocumentKind, type Pager, type Profile, type ProfileResult,
 } from './workspace-api';
+import { isApplicantPhone } from '../auth/applicantAuth.shared';
 import { APPLICANT_HOME, applyPath, applicantAuthLink } from './apply-path';
 import type { PublicJob } from '../../public-website/jobs/services/publicJobs.service';
 import { usePublicJobs } from '../../public-website/jobs/services/usePublicJobs';
@@ -71,7 +72,7 @@ export function ApplicantOverview({fullName}:{fullName:string}) {
   const p=profile.value?.data;
   const items=p?[
     {label:'Personal details', done:Boolean(p.fullName.trim() && p.email), optional:false},
-    {label:'Phone number', done:Boolean(p.phone), optional:!profile.value?.phoneRequired},
+    {label:'Phone number', done:isApplicantPhone(p.phone), optional:false},
     {label:'Education', done:Boolean(p.education), optional:true},
     {label:'Skills', done:p.skills.length>0, optional:true},
     {label:'Experience', done:p.experienceYears!==null, optional:true},
@@ -127,14 +128,14 @@ function ProfileEditor({saved,onSave}: {saved:ProfileResult;onSave:()=>void}) {
     setError(''); setNotice('');
     const years = experience.trim() === '' ? null : Number(experience);
     const telephone = phone.trim();
-    if (name.trim().length < 2 || (saved.phoneRequired && !telephone)) return setError('Complete the required fields.');
-    if (telephone && (!/^\+?[0-9 ()-]{7,24}$/.test(telephone) || !/^\d{7,15}$/.test(telephone.replace(/[^0-9]/g,'')))) return setError('Enter a valid phone number, including country code if needed.');
+    if (name.trim().length < 2) return setError('Complete the required fields.');
+    if (!isApplicantPhone(telephone)) return setError('Enter a valid phone number, including country code if needed.');
     if (years !== null && (!Number.isFinite(years) || years < 0 || years > 60 || Math.abs(years*10-Math.round(years*10))>0.00001)) return setError('Enter 0 to 60 years, with up to one decimal place.');
     const skillList = skills.split(',').map(s=>s.trim()).filter(Boolean);
     if (skillList.length > 30 || skillList.some(s=>s.length > 60)) return setError('Use up to 30 skills, each at most 60 characters.');
     setBusy(true);
     try {
-      const reply = await api.saveProfile({fullName:name.trim(),phone:telephone || null,education:education.trim() || null,skills:skillList,experienceYears:years,location:location.trim() || null});
+      const reply = await api.saveProfile({fullName:name.trim(),phone:telephone,education:education.trim() || null,skills:skillList,experienceYears:years,location:location.trim() || null});
       setPhone(reply.data.phone ?? ''); setNotice('Profile saved.'); onSave();
     } catch(e) { setError(actionError(e,'Check the profile fields and try again.')); }
     finally { setBusy(false); }
@@ -144,7 +145,7 @@ function ProfileEditor({saved,onSave}: {saved:ProfileResult;onSave:()=>void}) {
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="text-sm font-semibold">Full name (required)<input className={field} required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>
       <label className="text-sm font-semibold">Account email (required)<input className={field+' bg-slate-50'} readOnly value={original.email}/></label>
-      <label className="text-sm font-semibold">Phone ({saved.phoneRequired ? 'required' : 'optional'})<input className={field} type="tel" maxLength={24} required={saved.phoneRequired} value={phone} onChange={e=>setPhone(e.target.value)}/></label>
+      <label className="text-sm font-semibold">Phone (required)<input className={field} type="tel" maxLength={24} required autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)}/></label>
     </div>
     <section className="border-t border-slate-200 pt-5"><h2 className="font-semibold text-slate-900">Professional details <span className="ml-1 text-xs font-normal text-slate-500">(optional)</span></h2>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -271,7 +272,7 @@ export function ApplyView({job}: {job:PublicJob}) {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [success,setSuccess]=useState('');
-  const profileReady=!!(profile.value?.data.fullName.trim()&&profile.value.data.email&&(!profile.value.phoneRequired||profile.value.data.phone));
+  const profileReady=!!(profile.value?.data.fullName.trim()&&profile.value.data.email&&isApplicantPhone(profile.value.data.phone));
   async function submit(e:FormEvent) {
     e.preventDefault();
     if (busy||!review||!resume||!profileReady||!ack||success) return;
@@ -291,13 +292,13 @@ export function ApplyView({job}: {job:PublicJob}) {
   return <><Link href={APPLICANT_HOME+'/jobs'} className={link+' mb-4 inline-block text-sm'}>← Back to Find Jobs</Link>{title('Apply for '+job.title,job.department+' · '+job.location+' · '+job.workMode)}
     <ol aria-label="Application progress" className="mb-5 grid gap-2 sm:grid-cols-3">{['Check profile','Choose documents','Review and submit'].map((step,index)=>{const done=index===0?profileReady:index===1?Boolean(review&&resume):false;const current=index===(review?2:profileReady?1:0);return <li key={step} aria-current={current?'step':undefined} className={`flex items-center gap-2 rounded-lg border px-3 py-3 text-sm font-semibold ${current?'border-blue-400 bg-blue-50 text-blue-900':'border-slate-200 bg-white text-slate-600'}`}><span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs ${done?'bg-emerald-100 text-emerald-700':current?'bg-blue-800 text-white':'bg-slate-100 text-slate-600'}`}>{done?'✓':index+1}</span>{step}</li>})}</ol>
     <div className={card+' space-y-5'}><Alert message={error||profile.error||docs.error}/>
-      {profile.value&&<section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-widest text-slate-500">Applicant details</p><p className="mt-1 break-words font-semibold">{profile.value.data.fullName}</p><p className="break-all text-sm text-slate-600">{profile.value.data.email}</p></div><Link className={secondary} href={APPLICANT_HOME+'/profile?returnTo='+encodeURIComponent(applyPath(job.slug))}>Edit profile</Link></section>}
+      {profile.value&&<section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-widest text-slate-500">Applicant details</p><p className="mt-1 break-words font-semibold">{profile.value.data.fullName}</p><p className="break-all text-sm text-slate-600">{profile.value.data.email}</p><p className="text-sm text-slate-600">{profile.value.data.phone || 'Phone required'}</p></div><Link className={secondary} href={APPLICANT_HOME+'/profile?returnTo='+encodeURIComponent(applyPath(job.slug))}>Edit profile</Link></section>}
       {(!profile.value&&profile.pending)&&<p role="status">Checking your profile…</p>}
       {profile.value&&!profileReady&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm">Complete the required fields in <Link className={link} href={APPLICANT_HOME+'/profile?returnTo='+encodeURIComponent(applyPath(job.slug))}>My Profile</Link> first, then return to this application.</p>}
       {review ? <form onSubmit={submit} aria-busy={busy} className="space-y-4">
         <h2 className="text-lg font-semibold">Review and submit</h2>
         <dl className="space-y-2 break-words text-sm">
-          <div><dt className="font-semibold">Applicant</dt><dd>{profile.value?.data.fullName} · {profile.value?.data.email}</dd></div>
+          <div><dt className="font-semibold">Applicant</dt><dd>{profile.value?.data.fullName} · {profile.value?.data.email} · {profile.value?.data.phone}</dd></div>
           <div><dt className="font-semibold">Résumé</dt><dd>{resume?.fileName}</dd></div>
           <div><dt className="font-semibold">Certificates (optional)</dt><dd>{certs.map(doc=>doc.fileName).join(', ')||'None selected'}</dd></div>
         </dl>

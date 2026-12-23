@@ -9,17 +9,19 @@ import {
   UserPlus, 
   Lock, 
   Mail, 
-  User, 
+  User,
+  Phone,
   CheckCircle2, 
 } from 'lucide-react';
 import Logo from '../../../components/common/Logo';
 import { applicantAuth, applicantAuthError } from './applicantAuth.client';
-import { isApplicantEmail, validateNewApplicantPassword } from './applicantAuth.shared';
+import { isApplicantEmail, isApplicantPhone, validateNewApplicantPassword } from './applicantAuth.shared';
 
 export default function RegisterPage({ nextPath }: { nextPath?: string }) {
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
+    phone: '',
     password: '',
     confirmPassword: '',
     agreeTerms: false
@@ -41,6 +43,7 @@ export default function RegisterPage({ nextPath }: { nextPath?: string }) {
     } else if (!isApplicantEmail(formData.email)) {
       errs.email = 'Please provide a valid email format.';
     }
+    if (!isApplicantPhone(formData.phone)) errs.phone = 'Enter a valid phone number with 7 to 15 digits, including country code if needed.';
     const passwordError = validateNewApplicantPassword(formData.password);
     if (passwordError) errs.password = passwordError;
     if (formData.password !== formData.confirmPassword) {
@@ -66,7 +69,7 @@ export default function RegisterPage({ nextPath }: { nextPath?: string }) {
     setIsSubmitting(true);
 
     try {
-      await applicantAuth.register(formData.fullName, formData.email, formData.password);
+      await applicantAuth.register(formData.fullName, formData.email, formData.password, formData.phone);
       setFormData((data) => ({ ...data, password: '', confirmPassword: '' }));
       setIsSuccess(true);
     } catch (error) {
@@ -182,6 +185,21 @@ export default function RegisterPage({ nextPath }: { nextPath?: string }) {
                 {errors.email && <p id="applicant-register-email-error" className="text-[11px] text-red-600 mt-1">{errors.email}</p>}
               </div>
 
+              {/* Phone Number */}
+              <div>
+                <label htmlFor="applicant-register-phone" className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1">Phone Number *</label>
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                  <input id="applicant-register-phone" type="tel" autoComplete="tel" inputMode="tel" maxLength={24} required
+                    aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? "applicant-register-phone-error" : undefined}
+                    value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    placeholder="e.g. +91 98765 43210"
+                    className={`w-full pl-11 pr-4 py-2.5 bg-softblue-50/70 border rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all text-brandText-primary ${errors.phone ? 'border-red-400' : 'border-brandBorder'}`}
+                  />
+                </div>
+                {errors.phone && <p id="applicant-register-phone-error" className="text-[11px] text-red-600 mt-1">{errors.phone}</p>}
+              </div>
+
               {/* Password */}
               <div>
                 <label htmlFor="applicant-register-password" className="block text-xs font-bold uppercase tracking-wider text-brandText-secondary mb-1">
@@ -261,7 +279,7 @@ export default function RegisterPage({ nextPath }: { nextPath?: string }) {
                     className="mt-0.5 rounded border-brandBorder text-primary focus:ring-primary"
                   />
                   <span className="text-[11px] text-brandText-secondary leading-normal">
-                    I understand that my name and email will be used to create and manage my applicant account.
+                    I understand that my name, email and phone number will be used to create and manage my applicant account.
                   </span>
                 </label>
                 {errors.agreeTerms && <p id="applicant-register-ack-error" className="text-[11px] text-red-600 mt-1">{errors.agreeTerms}</p>}
