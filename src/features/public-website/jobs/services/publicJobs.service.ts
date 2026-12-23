@@ -1,3 +1,4 @@
+import { readUpstream } from '@/lib/upstream-read';
 import type { ApplicationRequirements } from '@/features/applicant-portal/applications/applicationRequirements';
 import type { Job } from '@/types';
 
@@ -72,7 +73,7 @@ export async function getPublicJobFacets(signal?: AbortSignal): Promise<PublicJo
 }
 
 export async function getPublicJob(id: string): Promise<PublicJob | null> {
-  const res = await fetch(`${base()}/${encodeURIComponent(id)}`, { cache: 'no-store' });
+  const res = await readUpstream(`${base()}/${encodeURIComponent(id)}`, { cache: 'no-store' });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error('Could not load job details.');
   const body: { data: Omit<PublicJob, 'status'> } = await res.json();

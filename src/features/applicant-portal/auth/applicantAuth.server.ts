@@ -1,3 +1,4 @@
+import { readUpstream } from '../../../lib/upstream-read';
 import { isApplicantAccount } from './applicantAuth.shared';
 
 export const APPLICANT_COOKIE = 'applicant_session';
@@ -55,8 +56,10 @@ export async function applicantUpstream(action: Action, opts: { cookie?: string;
   if (opts.cookie && COOKIE_VALUE.test(opts.cookie)) headers.set('Cookie', APPLICANT_COOKIE + '=' + opts.cookie);
   if (opts.origin) headers.set('Origin', opts.origin);
   if (opts.body !== undefined) headers.set('Content-Type', 'application/json');
-  return fetch(backendBase() + '/applicant/auth/' + action, {
-    method: action === 'me' ? 'GET' : 'POST',
+  const url = backendBase() + '/applicant/auth/' + action;
+  if (action === 'me') return readUpstream(url, { cache: 'no-store', redirect: 'error', headers });
+  return fetch(url, {
+    method: 'POST',
     cache: 'no-store',
     redirect: 'error',
     signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
@@ -91,7 +94,9 @@ export async function applicantResourceUpstream(path: string, opts: { method: st
   headers.set('Cookie', APPLICANT_COOKIE + '=' + opts.cookie);
   if (opts.origin) headers.set('Origin', opts.origin);
   if (opts.body !== undefined) headers.set('Content-Type', 'application/json');
-  return fetch(backendBase() + '/applicant' + path, {
+  const url = backendBase() + '/applicant' + path;
+  if (opts.method === 'GET') return readUpstream(url, { headers, cache: 'no-store', redirect: 'error' });
+  return fetch(url, {
     method: opts.method, headers, body: opts.body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   });
 }
