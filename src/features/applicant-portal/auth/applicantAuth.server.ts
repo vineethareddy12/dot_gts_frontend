@@ -2,6 +2,9 @@ import { isApplicantAccount } from './applicantAuth.shared';
 
 export const APPLICANT_COOKIE = 'applicant_session';
 const COOKIE_VALUE = /^[A-Za-z0-9_-]{43}$/;
+// The staging API can need more than a minute to wake after inactivity.
+// Keep the upstream deadline below the hosting function's 300-second limit.
+const UPSTREAM_TIMEOUT_MS = 90_000;
 
 function backendBase() {
   const base = process.env.APPLICANT_API_URL || process.env.NEXT_PUBLIC_API_URL ||
@@ -56,7 +59,7 @@ export async function applicantUpstream(action: Action, opts: { cookie?: string;
     method: action === 'me' ? 'GET' : 'POST',
     cache: 'no-store',
     redirect: 'error',
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     headers,
     body: opts.body,
   });
@@ -67,11 +70,15 @@ export async function getApplicantForDashboard(cookie?: string) {
   try {
     const response = await applicantUpstream('me', { cookie });
     if (response.status === 401 || response.status === 403) return { status: 'unauthenticated' } as const;
-    if (!response.ok) return { status: 'unavailable' } as const;
+    if (!response.ok) {
+      console.warn('Applicant dashboard session check unavailable', { status: response.status });
+      return { status: 'unavailable' } as const;
+    }
     const payload = await response.json();
     if (!payload?.success || !isApplicantAccount(payload.data)) return { status: 'unavailable' } as const;
     return { status: 'authenticated', account: payload.data } as const;
-  } catch {
+  } catch (error) {
+    console.warn('Applicant dashboard session check failed', { kind: error instanceof Error ? error.name : 'UnknownError' });
     return { status: 'unavailable' } as const;
   }
 }
@@ -85,6 +92,6 @@ export async function applicantResourceUpstream(path: string, opts: { method: st
   if (opts.origin) headers.set('Origin', opts.origin);
   if (opts.body !== undefined) headers.set('Content-Type', 'application/json');
   return fetch(backendBase() + '/applicant' + path, {
-    method: opts.method, headers, body: opts.body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
+    method: opts.method, headers, body: opts.body, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   });
 }
