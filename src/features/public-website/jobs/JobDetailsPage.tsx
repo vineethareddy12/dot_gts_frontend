@@ -1,6 +1,6 @@
 'use client';
 
-import { documentLabels, profileRequirementLabels } from '@/features/applicant-portal/applications/applicationRequirements';
+import { documentLabels, mandatoryProfileFields, profileRequirementLabels } from '@/features/applicant-portal/applications/applicationRequirements';
 import React from 'react';
 import Link from 'next/link';
 import { 
@@ -177,7 +177,7 @@ export default function JobDetailsPage({ job }: { job: PublicJob }) {
               <section className="rounded-2xl border border-brandBorder p-5">
                 <h3 className="text-lg font-bold text-brandText-primary">What you need to apply</h3>
                 <p className="mt-2 text-sm text-slate-700">Applicant account, full name, email, phone number, and a PDF résumé.</p>
-                {Boolean(job.applicationRequirements?.profileFields.length)&&<p className="mt-2 text-sm text-slate-700">Additional profile information: {job.applicationRequirements?.profileFields.map(field=>profileRequirementLabels[field]).join(', ')}.</p>}
+                <p className="mt-2 text-sm text-slate-700">Required profile: {mandatoryProfileFields.map(field=>profileRequirementLabels[field]).join(', ')}. GitHub and portfolio are optional.</p>
                 {Boolean(job.applicationRequirements?.documentKinds.length)&&<p className="mt-2 text-sm text-slate-700">Required supporting documents: {job.applicationRequirements?.documentKinds.map(kind=>kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]).join(', ')}.</p>}
               </section>
               {/* Bottom Apply CTA Card */}

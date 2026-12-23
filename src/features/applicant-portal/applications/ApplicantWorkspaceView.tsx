@@ -7,7 +7,7 @@ import {
   actionError, ApplicantWorkspaceError, applicantWorkspace as api, MAX_DOCUMENT_SIZE,
   type ApplicantDocument, type ApplicationDetail, type DocumentKind, type Pager, type Profile, type ProfileResult,
 } from './workspace-api';
-import { documentLabels, documentRequirementMet, noAdditionalRequirements, profileRequirementFields, profileRequirementLabels, requiredValuePresent, supportingDocumentKinds, type ProfileRequirementField } from './applicationRequirements';
+import { documentLabels, documentRequirementMet, noAdditionalRequirements, mandatoryProfileFields, profileRequirementFields, profileRequirementLabels, requiredValuePresent, supportingDocumentKinds, type ProfileRequirementField } from './applicationRequirements';
 import ApplicantPasswordForm from '../auth/ApplicantPasswordForm';
 import { isApplicantPhone } from '../auth/applicantAuth.shared';
 import { APPLICANT_HOME, applyPath, applicantAuthLink } from './apply-path';
@@ -75,9 +75,10 @@ export function ApplicantOverview({fullName}:{fullName:string}) {
   const items=p?[
     {label:'Personal details', done:Boolean(p.fullName.trim() && p.email), optional:false},
     {label:'Phone number', done:isApplicantPhone(p.phone), optional:false},
-    ...profileRequirementFields.map(field=>({label:profileRequirementLabels[field],done:requiredValuePresent(p[field]),optional:true})),
+    ...profileRequirementFields.map(field=>({label:profileRequirementLabels[field],done:requiredValuePresent(p[field]),optional:!mandatoryProfileFields.includes(field)})),
   ]:[];
-  const percent=items.length?Math.round(items.filter(i=>i.done).length/items.length*100):null;
+  const requiredItems=items.filter(item=>!item.optional);
+  const percent=requiredItems.length?Math.round(requiredItems.filter(i=>i.done).length/requiredItems.length*100):null;
   const stats=[
     {label:'My applications',value:applications.value?.pagination.total,icon:ClipboardList,href:'/applications'},
     {label:'Open jobs',value:jobs.pagination?.total,icon:BriefcaseBusiness,href:'/jobs'},
@@ -98,7 +99,7 @@ export function ApplicantOverview({fullName}:{fullName:string}) {
       </section>
       <section className={card+' space-y-4'}><div className="flex items-center justify-between"><h2 className="text-lg font-bold">Profile completion</h2><UserRound size={20} className="text-blue-800"/></div>
         <Alert message={profile.error}/>{profile.pending&&!profile.value&&<p role="status">Loading profile…</p>}
-        {percent!==null&&<><div><div className="mb-2 flex justify-between text-sm font-semibold"><span>{items.filter(i=>i.done).length} of {items.length} sections</span><span>{percent}%</span></div><div className="h-2 rounded-full bg-slate-200"><div role="progressbar" aria-label="Profile completeness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 rounded-full bg-[#174c82]" style={{width:percent+'%'}}/></div></div><ul className="space-y-2.5">{items.map(item=><li key={item.label} className="flex items-center gap-2 text-sm"><CheckCircle2 size={17} className={item.done?'text-emerald-600':'text-slate-300'}/><span className="grow">{item.label}</span><span className="text-xs text-slate-500">{item.done?'Complete':item.optional?'Optional':'Required'}</span></li>)}</ul></>}
+        {percent!==null&&<><div><div className="mb-2 flex justify-between text-sm font-semibold"><span>{requiredItems.filter(i=>i.done).length} of {requiredItems.length} required</span><span>{percent}%</span></div><div className="h-2 rounded-full bg-slate-200"><div role="progressbar" aria-label="Profile completeness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 rounded-full bg-[#174c82]" style={{width:percent+'%'}}/></div></div><ul className="space-y-2.5">{items.map(item=><li key={item.label} className="flex items-center gap-2 text-sm"><CheckCircle2 size={17} className={item.done?'text-emerald-600':'text-slate-300'}/><span className="grow">{item.label}</span><span className="text-xs text-slate-500">{item.done?'Complete':item.optional?'Optional':'Required'}</span></li>)}</ul></>}
         <Link className={secondary+' w-full'} href={APPLICANT_HOME+'/profile'}>Manage profile</Link><p className="flex items-center gap-2 text-xs text-slate-500"><ShieldCheck size={16}/>Your saved details remain private.</p>
       </section>
     </div>
@@ -124,7 +125,7 @@ function ProfileEditor({saved,onSave,onCancel,requiredForJob=[]}: {saved:Profile
   const [linkedinUrl,setLinkedinUrl] = useState(original.linkedinUrl ?? '');
   const [githubUrl,setGithubUrl] = useState(original.githubUrl ?? '');
   const [portfolioUrl,setPortfolioUrl] = useState(original.portfolioUrl ?? '');
-  const roleMarker = (field:ProfileRequirementField) => requiredForJob.includes(field)?<span className="ml-1 text-xs font-semibold text-amber-800">(required for role)</span>:null;
+  const roleMarker = (field:ProfileRequirementField) => mandatoryProfileFields.includes(field)?<span className="text-red-700">*</span>:<span className="text-xs font-normal text-slate-500">(optional)</span>;
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
@@ -144,6 +145,9 @@ function ProfileEditor({saved,onSave,onCancel,requiredForJob=[]}: {saved:Profile
     if (!isApplicantPhone(telephone)) return setError('Enter a valid phone number, including country code if needed.');
     if (years !== null && (!Number.isFinite(years) || years < 0 || years > 60 || Math.abs(years*10-Math.round(years*10))>0.00001)) return setError('Enter 0 to 60 years, with up to one decimal place.');
     const skillList = skills.split(',').map(s=>s.trim()).filter(Boolean);
+    const values = {education,college,graduationYear:graduation,skills:skillList,experienceYears:years,employer,location,linkedinUrl};
+    const missing = mandatoryProfileFields.filter(key=>!requiredValuePresent(values[key as keyof typeof values]));
+    if(missing.length)return setError('Complete all required fields: '+missing.map(key=>profileRequirementLabels[key]).join(', ')+'.');
     if (skillList.length > 30 || skillList.some(s=>s.length > 60)) return setError('Use up to 30 skills, each at most 60 characters.');
     setBusy(true);
     try {
@@ -160,20 +164,20 @@ function ProfileEditor({saved,onSave,onCancel,requiredForJob=[]}: {saved:Profile
       <label className="text-sm font-semibold">Account email <span className="text-red-700">*</span><input className={field+' bg-slate-50'} readOnly value={original.email}/><span className="mt-1 block text-xs font-normal text-slate-500">Your sign-in email cannot be edited here.</span></label>
       <label className="text-sm font-semibold">Phone number <span className="text-red-700">*</span><input className={field} type="tel" maxLength={24} required autoComplete="tel" placeholder="Include country code if needed" value={phone} onChange={e=>setPhone(e.target.value)}/></label>
     </div>
-    <section className="border-t border-slate-200 pt-5"><div className="mb-4 flex items-start gap-3"><span className="rounded-lg bg-blue-50 p-2.5 text-blue-800"><BriefcaseBusiness size={22}/></span><div><h2 className="text-lg font-bold text-slate-900">Professional Details</h2><p className="mt-1 text-xs text-slate-500">Some fields may be required for specific roles.</p></div></div>
+    <section className="border-t border-slate-200 pt-5"><div className="mb-4 flex items-start gap-3"><span className="rounded-lg bg-blue-50 p-2.5 text-blue-800"><BriefcaseBusiness size={22}/></span><div><h2 className="text-lg font-bold text-slate-900">Professional Details</h2><p className="mt-1 text-xs text-slate-500">Complete all professional details before you can apply for a job.</p></div></div>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-semibold">Highest qualification {roleMarker("education")}<input className={field} maxLength={500} value={education} onChange={e=>setEducation(e.target.value)}/></label>
-        <label className="text-sm font-semibold">Current location {roleMarker("location")}<input className={field} maxLength={150} value={location} onChange={e=>setLocation(e.target.value)}/></label>
-        <label className="text-sm font-semibold">Total experience (years) {roleMarker("experienceYears")}<input className={field} type="number" min={0} max={60} step={0.1} placeholder="0 if you have no experience" value={experience} onChange={e=>setExperience(e.target.value)}/></label>
-        <label className="text-sm font-semibold">Technical skills (separated by commas) {roleMarker("skills")}<input className={field} maxLength={1850} value={skills} onChange={e=>setSkills(e.target.value)}/></label>
-        <label className="text-sm font-semibold">College or university {roleMarker('college')}<input className={field} maxLength={250} value={college} onChange={e=>setCollege(e.target.value)}/></label>
-        <label className="text-sm font-semibold">Graduation year {roleMarker('graduationYear')}<input className={field} type="number" min={1900} max={2100} step={1} placeholder="Completed or expected" value={graduationYear} onChange={e=>setGraduationYear(e.target.value)}/></label>
-        <label className="text-sm font-semibold sm:col-span-2">Current or previous employer {roleMarker('employer')}<input className={field} maxLength={250} value={employer} onChange={e=>setEmployer(e.target.value)} placeholder="Leave blank if not applicable"/></label>
+        <label className="text-sm font-semibold">Highest qualification {roleMarker("education")}<input className={field} maxLength={500} required value={education} onChange={e=>setEducation(e.target.value)}/></label>
+        <label className="text-sm font-semibold">Current location {roleMarker("location")}<input className={field} maxLength={150} required value={location} onChange={e=>setLocation(e.target.value)}/></label>
+        <label className="text-sm font-semibold">Total experience (years) {roleMarker("experienceYears")}<input className={field} type="number" min={0} max={60} step={0.1} placeholder="0 if you have no experience" required value={experience} onChange={e=>setExperience(e.target.value)}/></label>
+        <label className="text-sm font-semibold">Technical skills (separated by commas) {roleMarker("skills")}<input className={field} maxLength={1850} required value={skills} onChange={e=>setSkills(e.target.value)}/></label>
+        <label className="text-sm font-semibold">College or university {roleMarker('college')}<input className={field} maxLength={250} required value={college} onChange={e=>setCollege(e.target.value)}/></label>
+        <label className="text-sm font-semibold">Graduation year {roleMarker('graduationYear')}<input className={field} type="number" min={1900} max={2100} step={1} placeholder="Completed or expected" required value={graduationYear} onChange={e=>setGraduationYear(e.target.value)}/></label>
+        <div className="sm:col-span-2"><label className="block text-sm font-semibold">Current or previous employer {roleMarker('employer')}<input className={field} maxLength={250} required value={employer} disabled={employer==='No previous employer'} onChange={e=>setEmployer(e.target.value)} placeholder="Employer name or self-employed"/></label><label className="mt-2 flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={employer==='No previous employer'} onChange={e=>setEmployer(e.target.checked?'No previous employer':'')}/> No previous employer / fresher</label></div>
       </div>
     </section>
-    <section className="border-t border-slate-200 pt-5"><h2 className="text-lg font-bold">Professional links</h2><p className="mt-1 text-xs text-slate-500">Share relevant public profiles or work samples if applicable.</p>
+    <section className="border-t border-slate-200 pt-5"><h2 className="text-lg font-bold">Professional links</h2><p className="mt-1 text-xs text-slate-500">LinkedIn is required. GitHub and portfolio links are optional.</p>
       <div className="mt-4 grid gap-4">
-        <label className="text-sm font-semibold">LinkedIn profile {roleMarker('linkedinUrl')}<input className={field} type="url" maxLength={500} placeholder="https://www.linkedin.com/in/..." value={linkedinUrl} onChange={e=>setLinkedinUrl(e.target.value)}/></label>
+        <label className="text-sm font-semibold">LinkedIn profile {roleMarker('linkedinUrl')}<input className={field} type="url" maxLength={500} placeholder="https://www.linkedin.com/in/..." required value={linkedinUrl} onChange={e=>setLinkedinUrl(e.target.value)}/></label>
         <label className="text-sm font-semibold">GitHub profile {roleMarker('githubUrl')}<input className={field} type="url" maxLength={500} placeholder="https://github.com/..." value={githubUrl} onChange={e=>setGithubUrl(e.target.value)}/></label>
         <label className="text-sm font-semibold">Portfolio URL {roleMarker('portfolioUrl')}<input className={field} type="url" maxLength={500} placeholder="https://..." value={portfolioUrl} onChange={e=>setPortfolioUrl(e.target.value)}/></label>
 
@@ -191,7 +195,7 @@ export function ProfileView({returnTo,requiredForJob=[]}:{returnTo?:string;requi
     {data.value ? <>
       <section className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex min-w-0 items-center gap-4"><span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#0b203b] text-xl font-bold text-white">{data.value.data.fullName.trim().split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join('')}</span><div className="min-w-0"><h2 className="break-words text-xl font-bold">{data.value.data.fullName}</h2><p className="mt-1 break-all text-sm text-slate-600">{data.value.data.email}</p><p className="mt-1 text-xs font-medium text-slate-500">Applicant account</p></div></div>
-        <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${isApplicantPhone(data.value.data.phone)?'bg-emerald-50 text-emerald-800':'bg-amber-50 text-amber-800'}`}>{isApplicantPhone(data.value.data.phone)?'Contact details complete':'Phone required'}</span><a href="#account-security" className={secondary}>Account Security</a></div>
+        <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${isApplicantPhone(data.value.data.phone)&&mandatoryProfileFields.every(key=>requiredValuePresent(data.value!.data[key]))?'bg-emerald-50 text-emerald-800':'bg-amber-50 text-amber-800'}`}>{isApplicantPhone(data.value.data.phone)&&mandatoryProfileFields.every(key=>requiredValuePresent(data.value!.data[key]))?'Required profile complete':'Required profile incomplete'}</span><a href="#account-security" className={secondary}>Account Security</a></div>
       </section>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <ProfileEditor saved={data.value} onSave={data.replace} requiredForJob={requiredForJob}/>
@@ -304,7 +308,7 @@ function ProfileSnapshot({profile}:{profile:Profile}) {
 }
 
 export function ApplyView({job}: {job:PublicJob}) {
-  const requirements=job.applicationRequirements??noAdditionalRequirements();
+  const requirements={...(job.applicationRequirements??noAdditionalRequirements()),profileFields:mandatoryProfileFields};
   const [page,setPage]=useState(1);
   const docs=useResource(useCallback((signal:AbortSignal)=>api.documents(page,signal),[page]));
   const profile=useResource(useCallback((signal:AbortSignal)=>api.profile(signal),[]));
@@ -349,14 +353,14 @@ export function ApplyView({job}: {job:PublicJob}) {
         <div className="grid gap-3 text-sm sm:grid-cols-3">{[['Employment',job.employmentType],['Experience',job.experience],['Deadline (India)',job.deadline??'No fixed deadline'],['Openings',job.openings],['Salary',job.salaryRange??'Not disclosed']].map(([label,value])=><div key={label} className="rounded-lg border p-3"><p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-1 font-medium">{value}</p></div>)}</div>
         <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{job.summary}</p>
         {([['Responsibilities',job.responsibilities],['Qualifications',job.qualifications],['Technical skills',job.technicalSkills]] as const).map(([label,items])=>Boolean(items?.length)&&<section key={label}><h3 className="font-semibold">{label}</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">{items.map((value,i)=><li key={i}>{value}</li>)}</ul></section>)}
-        <section className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm"><h3 className="font-semibold">Required to apply</h3><p className="mt-2">Full name, email, phone number and a PDF résumé.</p>{requirements.profileFields.length>0&&<p className="mt-2">Profile details: {requirements.profileFields.map(key=>profileRequirementLabels[key]).join(', ')}.</p>}{requirements.documentKinds.length>0&&<p className="mt-2">Supporting documents: {requirements.documentKinds.map(kind=>kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]).join(', ')}.</p>}</section>
+        <section className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm"><h3 className="font-semibold">Required to apply</h3><p className="mt-2">Full name, email, phone number and a PDF résumé. You must provide the profile information below before continuing.</p>{requirements.profileFields.length>0&&<p className="mt-2">Required profile details: {requirements.profileFields.map(key=>profileRequirementLabels[key]).join(', ')}.</p>}{requirements.documentKinds.length>0&&<p className="mt-2">Supporting documents: {requirements.documentKinds.map(kind=>kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]).join(', ')}.</p>}</section>
         <button className={primary} type="button" onClick={()=>go(1)}>Continue to profile <ArrowRight size={16} className="ml-2"/></button>
       </>}
       {step===1&&<>
         <h2 className="text-lg font-bold">Review your applicant profile</h2><p className="text-sm text-slate-600">These saved details will be included in this application. Update missing information before proceeding.</p>
         <Alert message={profile.error}/>{profile.error&&<button type="button" className={secondary} onClick={profile.refresh}>Try again</button>}{profile.pending&&!p&&<p role="status">Loading your profile…</p>}
         <Alert message={profileNotice} good/>
-        {p&&missingProfile.length>0&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Required for this role: {missingProfile.join(', ')}.</p>}
+        {p&&missingProfile.length>0&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Complete all required profile fields: {missingProfile.join(', ')}.</p>}
         {editingProfile&&profile.value ? <section aria-label="Edit applicant profile"><p className="mb-3 text-sm font-semibold text-slate-700">Update your saved details here. You will stay on this job application.</p><ProfileEditor saved={profile.value} requiredForJob={requirements.profileFields} onCancel={()=>setEditingProfile(false)} onSave={saved=>{profile.replace(saved);setEditingProfile(false);setProfileNotice('Profile saved. Review your details, then continue to documents.');}}/></section>
           : <>{p&&<ProfileSnapshot profile={p}/>}<div className="flex flex-wrap gap-3"><button type="button" className={secondary} onClick={()=>go(0)}>Back</button><button type="button" className={secondary} disabled={!profile.value||profile.pending} onClick={()=>{setProfileNotice('');setEditingProfile(true);}}>Edit profile</button><button type="button" className={primary} disabled={!profileReady} onClick={()=>go(2)}>Continue to documents</button></div></>}
       </>}
