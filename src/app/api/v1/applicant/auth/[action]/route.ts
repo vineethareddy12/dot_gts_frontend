@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MAX_BODY = 4096;
-const POST_ACTIONS = ['register', 'login', 'logout', 'forgot-password', 'reset-password'] as const;
+const POST_ACTIONS = ['register', 'login', 'logout', 'forgot-password', 'reset-password', 'change-password'] as const;
 type Context = { params: Promise<{ action: string }> };
 type PostAction = (typeof POST_ACTIONS)[number];
 
@@ -72,11 +72,11 @@ export async function POST(request: Request, context: Context) {
   try {
     const body = await boundedBody(request);
     if (body === null) return response(413, 'Request body is too large.');
-    const cookie = action === 'login' || action === 'logout'
+    const cookie = action === 'login' || action === 'logout' || action === 'change-password'
       ? selectApplicantCookie(request.headers.get('cookie')) : undefined;
     const upstream = await applicantUpstream(action as PostAction, { body, cookie, origin });
     const headers = locationIndependentHeaders();
-    if (upstream.ok && (action === 'login' || action === 'logout')) {
+    if (upstream.ok && (action === 'login' || action === 'logout' || action === 'change-password')) {
       const setCookie = getApplicantSetCookie(upstream);
       if (!setCookie) return response(503, 'Applicant session could not be updated.');
       headers.set('Set-Cookie', setCookie);

@@ -24,8 +24,15 @@ async function post(action: string, body: Record<string, string>) {
   } catch {
     throw new Error('Unable to connect. Check your internet connection and try again.');
   }
-  if (!response.ok) throw new Error(message(action, response.status));
   const result = await response.json().catch(() => null);
+  if (!response.ok) {
+    if (action === 'change-password') {
+      if (result?.code === 'INCORRECT_CURRENT_PASSWORD') throw new Error('Current password is incorrect.');
+      if (result?.code === 'PASSWORD_REUSED') throw new Error('Choose a different new password.');
+      if (response.status === 401) throw new Error('Your session ended. Sign in to continue.');
+    }
+    throw new Error(message(action, response.status));
+  }
   if (!result?.success) throw new Error(message(action, 503));
   return result;
 }
@@ -41,6 +48,7 @@ export const applicantAuth = {
     if (!isApplicantAccount(result.data)) throw new Error(message('login', 503));
     return result.data;
   },
+  async changePassword(currentPassword: string, newPassword: string) { await post('change-password', { currentPassword, newPassword }); },
   async logout() { await post('logout', {}); },
   async forgotPassword(email: string) { await post('forgot-password', { email: email.trim() }); },
   async resetPassword(token: string, password: string) { await post('reset-password', { token, password }); },

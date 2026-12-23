@@ -46,7 +46,7 @@ export function getApplicantSetCookie(response: Response) {
   return cookie;
 }
 
-type Action = 'register' | 'login' | 'me' | 'logout' | 'forgot-password' | 'reset-password';
+type Action = 'register' | 'login' | 'me' | 'logout' | 'forgot-password' | 'reset-password' | 'change-password';
 export async function applicantUpstream(action: Action, opts: { cookie?: string; origin?: string; body?: string } = {}) {
   const headers = new Headers({ Accept: 'application/json' });
   if (opts.cookie && COOKIE_VALUE.test(opts.cookie)) headers.set('Cookie', APPLICANT_COOKIE + '=' + opts.cookie);

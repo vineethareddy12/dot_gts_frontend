@@ -7,6 +7,7 @@ import {
   actionError, ApplicantWorkspaceError, applicantWorkspace as api, MAX_DOCUMENT_SIZE,
   type ApplicantDocument, type ApplicationDetail, type DocumentKind, type Pager, type Profile, type ProfileResult,
 } from './workspace-api';
+import ApplicantPasswordForm from '../auth/ApplicantPasswordForm';
 import { isApplicantPhone } from '../auth/applicantAuth.shared';
 import { APPLICANT_HOME, applyPath, applicantAuthLink } from './apply-path';
 import type { PublicJob } from '../../public-website/jobs/services/publicJobs.service';
@@ -141,13 +142,14 @@ function ProfileEditor({saved,onSave}: {saved:ProfileResult;onSave:()=>void}) {
     finally { setBusy(false); }
   }
   return <form className={card+' space-y-5'} onSubmit={save} aria-busy={busy}>
+    <div className="flex items-start gap-3"><span className="rounded-lg bg-blue-50 p-2.5 text-blue-800"><UserRound size={22}/></span><div><h2 className="text-lg font-bold">Personal Details</h2><p className="mt-1 text-xs leading-relaxed text-slate-500">Maintain your contact details for future applications.</p></div></div>
     <Alert message={error}/><Alert message={notice} good/>
     <div className="grid gap-4 sm:grid-cols-2">
-      <label className="text-sm font-semibold">Full name (required)<input className={field} required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>
-      <label className="text-sm font-semibold">Account email (required)<input className={field+' bg-slate-50'} readOnly value={original.email}/></label>
-      <label className="text-sm font-semibold">Phone (required)<input className={field} type="tel" maxLength={24} required autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)}/></label>
+      <label className="text-sm font-semibold">Full name <span className="text-red-700">*</span><input className={field} required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>
+      <label className="text-sm font-semibold">Account email <span className="text-red-700">*</span><input className={field+' bg-slate-50'} readOnly value={original.email}/><span className="mt-1 block text-xs font-normal text-slate-500">Your sign-in email cannot be edited here.</span></label>
+      <label className="text-sm font-semibold">Phone number <span className="text-red-700">*</span><input className={field} type="tel" maxLength={24} required autoComplete="tel" placeholder="Include country code if needed" value={phone} onChange={e=>setPhone(e.target.value)}/></label>
     </div>
-    <section className="border-t border-slate-200 pt-5"><h2 className="font-semibold text-slate-900">Professional details <span className="ml-1 text-xs font-normal text-slate-500">(optional)</span></h2>
+    <section className="border-t border-slate-200 pt-5"><div className="mb-4 flex items-start gap-3"><span className="rounded-lg bg-blue-50 p-2.5 text-blue-800"><BriefcaseBusiness size={22}/></span><div><h2 className="text-lg font-bold text-slate-900">Professional Details</h2><p className="mt-1 text-xs text-slate-500">Optional background information for recruiters.</p></div></div>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-semibold">Education<input className={field} maxLength={500} value={education} onChange={e=>setEducation(e.target.value)}/></label>
         <label className="text-sm font-semibold">Location<input className={field} maxLength={150} value={location} onChange={e=>setLocation(e.target.value)}/></label>
@@ -155,7 +157,7 @@ function ProfileEditor({saved,onSave}: {saved:ProfileResult;onSave:()=>void}) {
         <label className="text-sm font-semibold">Skills (separated by commas)<input className={field} maxLength={1850} value={skills} onChange={e=>setSkills(e.target.value)}/></label>
       </div>
     </section>
-    <button className={primary} disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4"><p className="text-xs text-slate-500">* Required fields</p><button className={primary} disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>
   </form>;
 }
 
@@ -164,7 +166,16 @@ export function ProfileView({returnTo}:{returnTo?:string}={}){
   const data=useResource(load);
   return <>{title('My Profile','Save your details once and reuse them when applying.')}
     {data.error && <><Alert message={data.error}/><button className={secondary} onClick={data.refresh}>Try again</button></>}
-    {data.value ? <ProfileEditor saved={data.value} onSave={data.refresh}/> : data.pending && <p role="status">Loading profile…</p>}
+    {data.value ? <>
+      <section className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex min-w-0 items-center gap-4"><span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#0b203b] text-xl font-bold text-white">{data.value.data.fullName.trim().split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join('')}</span><div className="min-w-0"><h2 className="break-words text-xl font-bold">{data.value.data.fullName}</h2><p className="mt-1 break-all text-sm text-slate-600">{data.value.data.email}</p><p className="mt-1 text-xs font-medium text-slate-500">Applicant account</p></div></div>
+        <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${isApplicantPhone(data.value.data.phone)?'bg-emerald-50 text-emerald-800':'bg-amber-50 text-amber-800'}`}>{isApplicantPhone(data.value.data.phone)?'Contact details complete':'Phone required'}</span><a href="#account-security" className={secondary}>Account Security</a></div>
+      </section>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <ProfileEditor saved={data.value} onSave={data.refresh}/>
+        <ApplicantPasswordForm/>
+      </div>
+    </> : data.pending && <p role="status">Loading profile…</p>}
     {returnTo&&<div className="mt-4 flex justify-end"><Link href={returnTo} className={primary}>Return to application <ArrowRight size={16} className="ml-2"/></Link></div>}
   </>;
 }
