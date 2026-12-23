@@ -7,6 +7,7 @@ import {
   actionError, ApplicantWorkspaceError, applicantWorkspace as api, MAX_DOCUMENT_SIZE,
   type ApplicantDocument, type ApplicationDetail, type DocumentKind, type Pager, type Profile, type ProfileResult,
 } from './workspace-api';
+import { documentLabels, documentRequirementMet, noAdditionalRequirements, profileRequirementFields, profileRequirementLabels, requiredValuePresent, supportingDocumentKinds, type ProfileRequirementField } from './applicationRequirements';
 import ApplicantPasswordForm from '../auth/ApplicantPasswordForm';
 import { isApplicantPhone } from '../auth/applicantAuth.shared';
 import { APPLICANT_HOME, applyPath, applicantAuthLink } from './apply-path';
@@ -74,10 +75,7 @@ export function ApplicantOverview({fullName}:{fullName:string}) {
   const items=p?[
     {label:'Personal details', done:Boolean(p.fullName.trim() && p.email), optional:false},
     {label:'Phone number', done:isApplicantPhone(p.phone), optional:false},
-    {label:'Education', done:Boolean(p.education), optional:true},
-    {label:'Skills', done:p.skills.length>0, optional:true},
-    {label:'Experience', done:p.experienceYears!==null, optional:true},
-    {label:'Location', done:Boolean(p.location), optional:true},
+    ...profileRequirementFields.map(field=>({label:profileRequirementLabels[field],done:requiredValuePresent(p[field]),optional:true})),
   ]:[];
   const percent=items.length?Math.round(items.filter(i=>i.done).length/items.length*100):null;
   const stats=[
@@ -112,7 +110,7 @@ export function ApplicantOverview({fullName}:{fullName:string}) {
   </div>;
 }
 
-function ProfileEditor({saved,onSave}: {saved:ProfileResult;onSave:()=>void}) {
+function ProfileEditor({saved,onSave,requiredForJob=[]}: {saved:ProfileResult;onSave:()=>void;requiredForJob?:ProfileRequirementField[]}) {
   const original = saved.data;
   const [name,setName] = useState(original.fullName);
   const [phone,setPhone] = useState(original.phone ?? '');
@@ -120,6 +118,13 @@ function ProfileEditor({saved,onSave}: {saved:ProfileResult;onSave:()=>void}) {
   const [skills,setSkills] = useState(original.skills.join(', '));
   const [experience,setExperience] = useState(original.experienceYears?.toString() ?? '');
   const [location,setLocation] = useState(original.location ?? '');
+  const [college,setCollege] = useState(original.college ?? '');
+  const [graduationYear,setGraduationYear] = useState(original.graduationYear?.toString() ?? '');
+  const [employer,setEmployer] = useState(original.employer ?? '');
+  const [linkedinUrl,setLinkedinUrl] = useState(original.linkedinUrl ?? '');
+  const [githubUrl,setGithubUrl] = useState(original.githubUrl ?? '');
+  const [portfolioUrl,setPortfolioUrl] = useState(original.portfolioUrl ?? '');
+  const roleMarker = (field:ProfileRequirementField) => requiredForJob.includes(field)?<span className="ml-1 text-xs font-semibold text-amber-800">(required for role)</span>:null;
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
@@ -129,6 +134,12 @@ function ProfileEditor({saved,onSave}: {saved:ProfileResult;onSave:()=>void}) {
     setError(''); setNotice('');
     const years = experience.trim() === '' ? null : Number(experience);
     const telephone = phone.trim();
+    const graduation = graduationYear.trim()===''?null:Number(graduationYear);
+    if(graduation!==null&&(!Number.isInteger(graduation)||graduation<1900||graduation>2100))return setError('Enter a valid graduation year.');
+    for(const value of [linkedinUrl,githubUrl,portfolioUrl]) {
+      if(!value.trim())continue;
+      try {const u=new URL(value.trim());if(u.protocol!=='https:'||u.username||u.password)throw Error();} catch {return setError('Professional links must be valid HTTPS URLs.');}
+    }
     if (name.trim().length < 2) return setError('Complete the required fields.');
     if (!isApplicantPhone(telephone)) return setError('Enter a valid phone number, including country code if needed.');
     if (years !== null && (!Number.isFinite(years) || years < 0 || years > 60 || Math.abs(years*10-Math.round(years*10))>0.00001)) return setError('Enter 0 to 60 years, with up to one decimal place.');
@@ -136,7 +147,7 @@ function ProfileEditor({saved,onSave}: {saved:ProfileResult;onSave:()=>void}) {
     if (skillList.length > 30 || skillList.some(s=>s.length > 60)) return setError('Use up to 30 skills, each at most 60 characters.');
     setBusy(true);
     try {
-      const reply = await api.saveProfile({fullName:name.trim(),phone:telephone,education:education.trim() || null,skills:skillList,experienceYears:years,location:location.trim() || null});
+      const reply = await api.saveProfile({fullName:name.trim(),phone:telephone,education:education.trim() || null,skills:skillList,experienceYears:years,location:location.trim() || null,college:college.trim()||null,graduationYear:graduation,employer:employer.trim()||null,linkedinUrl:linkedinUrl.trim()||null,githubUrl:githubUrl.trim()||null,portfolioUrl:portfolioUrl.trim()||null});
       setPhone(reply.data.phone ?? ''); setNotice('Profile saved.'); onSave();
     } catch(e) { setError(actionError(e,'Check the profile fields and try again.')); }
     finally { setBusy(false); }
@@ -149,19 +160,30 @@ function ProfileEditor({saved,onSave}: {saved:ProfileResult;onSave:()=>void}) {
       <label className="text-sm font-semibold">Account email <span className="text-red-700">*</span><input className={field+' bg-slate-50'} readOnly value={original.email}/><span className="mt-1 block text-xs font-normal text-slate-500">Your sign-in email cannot be edited here.</span></label>
       <label className="text-sm font-semibold">Phone number <span className="text-red-700">*</span><input className={field} type="tel" maxLength={24} required autoComplete="tel" placeholder="Include country code if needed" value={phone} onChange={e=>setPhone(e.target.value)}/></label>
     </div>
-    <section className="border-t border-slate-200 pt-5"><div className="mb-4 flex items-start gap-3"><span className="rounded-lg bg-blue-50 p-2.5 text-blue-800"><BriefcaseBusiness size={22}/></span><div><h2 className="text-lg font-bold text-slate-900">Professional Details</h2><p className="mt-1 text-xs text-slate-500">Optional background information for recruiters.</p></div></div>
+    <section className="border-t border-slate-200 pt-5"><div className="mb-4 flex items-start gap-3"><span className="rounded-lg bg-blue-50 p-2.5 text-blue-800"><BriefcaseBusiness size={22}/></span><div><h2 className="text-lg font-bold text-slate-900">Professional Details</h2><p className="mt-1 text-xs text-slate-500">Some fields may be required for specific roles.</p></div></div>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-semibold">Education<input className={field} maxLength={500} value={education} onChange={e=>setEducation(e.target.value)}/></label>
-        <label className="text-sm font-semibold">Location<input className={field} maxLength={150} value={location} onChange={e=>setLocation(e.target.value)}/></label>
-        <label className="text-sm font-semibold">Experience in years<input className={field} type="number" min={0} max={60} step={0.1} placeholder="0 if you have no experience" value={experience} onChange={e=>setExperience(e.target.value)}/></label>
-        <label className="text-sm font-semibold">Skills (separated by commas)<input className={field} maxLength={1850} value={skills} onChange={e=>setSkills(e.target.value)}/></label>
+        <label className="text-sm font-semibold">Highest qualification {roleMarker("education")}<input className={field} maxLength={500} value={education} onChange={e=>setEducation(e.target.value)}/></label>
+        <label className="text-sm font-semibold">Current location {roleMarker("location")}<input className={field} maxLength={150} value={location} onChange={e=>setLocation(e.target.value)}/></label>
+        <label className="text-sm font-semibold">Total experience (years) {roleMarker("experienceYears")}<input className={field} type="number" min={0} max={60} step={0.1} placeholder="0 if you have no experience" value={experience} onChange={e=>setExperience(e.target.value)}/></label>
+        <label className="text-sm font-semibold">Technical skills (separated by commas) {roleMarker("skills")}<input className={field} maxLength={1850} value={skills} onChange={e=>setSkills(e.target.value)}/></label>
+        <label className="text-sm font-semibold">College or university {roleMarker('college')}<input className={field} maxLength={250} value={college} onChange={e=>setCollege(e.target.value)}/></label>
+        <label className="text-sm font-semibold">Graduation year {roleMarker('graduationYear')}<input className={field} type="number" min={1900} max={2100} step={1} placeholder="Completed or expected" value={graduationYear} onChange={e=>setGraduationYear(e.target.value)}/></label>
+        <label className="text-sm font-semibold sm:col-span-2">Current or previous employer {roleMarker('employer')}<input className={field} maxLength={250} value={employer} onChange={e=>setEmployer(e.target.value)} placeholder="Leave blank if not applicable"/></label>
+      </div>
+    </section>
+    <section className="border-t border-slate-200 pt-5"><h2 className="text-lg font-bold">Professional links</h2><p className="mt-1 text-xs text-slate-500">Share relevant public profiles or work samples if applicable.</p>
+      <div className="mt-4 grid gap-4">
+        <label className="text-sm font-semibold">LinkedIn profile {roleMarker('linkedinUrl')}<input className={field} type="url" maxLength={500} placeholder="https://www.linkedin.com/in/..." value={linkedinUrl} onChange={e=>setLinkedinUrl(e.target.value)}/></label>
+        <label className="text-sm font-semibold">GitHub profile {roleMarker('githubUrl')}<input className={field} type="url" maxLength={500} placeholder="https://github.com/..." value={githubUrl} onChange={e=>setGithubUrl(e.target.value)}/></label>
+        <label className="text-sm font-semibold">Portfolio URL {roleMarker('portfolioUrl')}<input className={field} type="url" maxLength={500} placeholder="https://..." value={portfolioUrl} onChange={e=>setPortfolioUrl(e.target.value)}/></label>
+
       </div>
     </section>
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4"><p className="text-xs text-slate-500">* Required fields</p><button className={primary} disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>
   </form>;
 }
 
-export function ProfileView({returnTo}:{returnTo?:string}={}){
+export function ProfileView({returnTo,requiredForJob=[]}:{returnTo?:string;requiredForJob?:ProfileRequirementField[]}={}){
   const load = useCallback((signal: AbortSignal)=>api.profile(signal),[]);
   const data=useResource(load);
   return <>{title('My Profile','Save your details once and reuse them when applying.')}
@@ -172,7 +194,7 @@ export function ProfileView({returnTo}:{returnTo?:string}={}){
         <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${isApplicantPhone(data.value.data.phone)?'bg-emerald-50 text-emerald-800':'bg-amber-50 text-amber-800'}`}>{isApplicantPhone(data.value.data.phone)?'Contact details complete':'Phone required'}</span><a href="#account-security" className={secondary}>Account Security</a></div>
       </section>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <ProfileEditor saved={data.value} onSave={data.refresh}/>
+        <ProfileEditor saved={data.value} onSave={data.refresh} requiredForJob={requiredForJob}/>
         <ApplicantPasswordForm/>
       </div>
     </> : data.pending && <p role="status">Loading profile…</p>}
@@ -187,8 +209,8 @@ async function rawBase64(file:File) {
   return btoa(raw);
 }
 
-function DocumentUploader({onUploaded,onlyResume=false}: {onUploaded:(d:ApplicantDocument)=>void;onlyResume?:boolean}) {
-  const [kind,setKind]=useState<DocumentKind>('RESUME');
+function DocumentUploader({onUploaded,onlyResume=false,initialKind='RESUME',lockedKind=false}: {onUploaded:(d:ApplicantDocument)=>void;onlyResume?:boolean;initialKind?:DocumentKind;lockedKind?:boolean}) {
+  const [kind,setKind]=useState<DocumentKind>(initialKind);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   async function upload(e:FormEvent<HTMLFormElement>) {
@@ -199,7 +221,7 @@ function DocumentUploader({onUploaded,onlyResume=false}: {onUploaded:(d:Applican
     setError('');
     if (!(file instanceof File) || file.size===0) return setError('Choose a file to upload.');
     if (file.size>MAX_DOCUMENT_SIZE) return setError('Choose a file no larger than 3 MB.');
-    if (!(kind==='RESUME' ? /\.pdf$/i : /\.(?:pdf|jpe?g|png)$/i).test(file.name)) return setError('Use PDF for a résumé, or PDF, JPG, or PNG for a certificate.');
+    if (!(kind==='RESUME' ? /\.pdf$/i : /\.(?:pdf|jpe?g|png)$/i).test(file.name)) return setError('Use PDF for a résumé, or PDF, JPG, or PNG for supporting documents.');
     setBusy(true);
     try {
       const uploaded=await api.addDocument(kind,file.name,await rawBase64(file));
@@ -210,7 +232,7 @@ function DocumentUploader({onUploaded,onlyResume=false}: {onUploaded:(d:Applican
   }
   return <form onSubmit={upload} className="space-y-4 rounded-xl border border-dashed border-blue-300 bg-blue-50/60 p-5" aria-busy={busy}>
     <div className="flex items-center gap-3"><span className="rounded-lg bg-white p-2 text-blue-800"><FileText size={22}/></span><div><h3 className="font-semibold text-slate-900">Add a document</h3><p className="text-xs text-slate-600">Select a file and upload it securely</p></div></div><Alert message={error}/>
-    {!onlyResume && <label className="block text-sm font-semibold">Document type<select className={field} value={kind} onChange={e=>setKind(e.target.value as DocumentKind)}><option value="RESUME">Résumé (PDF)</option><option value="CERTIFICATE">Certificate (PDF, JPG, PNG)</option></select></label>}
+    {!onlyResume && <label className="block text-sm font-semibold">Document type<select className={field} value={kind} disabled={busy||lockedKind} onChange={e=>setKind(e.target.value as DocumentKind)}><option value="RESUME">Résumé / CV (PDF)</option>{supportingDocumentKinds.map(value=><option key={value} value={value}>{documentLabels[value]} (PDF, JPG, PNG)</option>)}</select></label>}
     <label className="block text-sm font-semibold">{onlyResume ? 'Upload a résumé' : 'Choose a file'}<input name="file" required type="file" accept={kind==='RESUME' ? '.pdf,application/pdf' : '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'} className="mt-2 block w-full min-w-0 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold file:text-blue-800"/></label>
     <p className="text-xs text-brandText-secondary">Maximum 3 MB per file. Your documents are private.</p>
     <button className={primary} disabled={busy}>{busy ? 'Uploading…' : 'Upload'}</button>
@@ -223,6 +245,7 @@ export function DocumentsView(){
   const [error,setError]=useState('');
   const [removing,setRemoving]=useState('');
   const [confirm,setConfirm]=useState('');
+  const [replacement,setReplacement]=useState<ApplicantDocument>();
   const resource=useResource(useCallback((signal:AbortSignal)=>api.documents(page,signal),[page]));
   async function remove(id:string){
     if(removing) return;
@@ -234,16 +257,18 @@ export function DocumentsView(){
     } catch(e){setError(actionError(e,'This document could not be removed. Documents attached to applications are kept.'));}
     finally{setRemoving('');}
   }
-  return <>{title('My Documents','Upload a PDF résumé and any optional certificates. Only you and authorized recruiters can access submitted files.')}
+  return <>{title('My Documents','Upload PDF résumés, educational, internship and experience certificates, or other supporting documents. Submitted files are private to you and authorized recruiters.')}
     <div className={card+' space-y-4'}><Alert message={error||resource.error}/><Alert message={notice} good/>
-      <DocumentUploader onUploaded={()=>{setNotice('Document uploaded.');setError('');if(page!==1)setPage(1);else resource.refresh();}}/>
+      {replacement&&<div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm"><div>Upload a replacement for <strong className="break-all">{replacement.fileName}</strong>. The original remains until you remove it.</div><button type="button" className={link} onClick={()=>setReplacement(undefined)}>Cancel replacement</button></div>}
+      <DocumentUploader key={replacement?.id??'new'} initialKind={replacement?.kind??'RESUME'} lockedKind={Boolean(replacement)} onUploaded={()=>{setNotice(replacement?'Replacement uploaded. You may now remove the original if it is no longer needed.':'Document uploaded.');setReplacement(undefined);setError('');if(page!==1)setPage(1);else resource.refresh();}}/>
       <section aria-busy={resource.pending} className="space-y-3">
         <h2 className="text-lg font-bold">Your saved files</h2>
         {resource.pending&&!resource.value && <p role="status">Loading documents…</p>}
         {!resource.pending&&!resource.error&&resource.value?.data.length===0&&<p className="text-sm text-brandText-secondary">No documents uploaded yet.</p>}
         {resource.value?.data.map(doc=><article key={doc.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-brandBorder pb-3 text-sm">
-          <div className="min-w-0"><p className="break-all font-semibold">{doc.fileName}</p><p className="text-xs text-brandText-secondary">{doc.kind==='RESUME'?'Résumé':'Certificate'} · {Math.ceil(doc.sizeBytes/1024)} KB {doc.attached?' · Attached to an application':''}</p></div>
+          <div className="min-w-0"><p className="break-all font-semibold">{doc.fileName}</p><p className="text-xs text-brandText-secondary">{documentLabels[doc.kind]} · {Math.ceil(doc.sizeBytes/1024)} KB {doc.attached?' · Attached to an application':''}</p></div>
           <div className="flex flex-wrap items-center gap-3"><a className={link} href={api.download(doc.id)}>Download</a>
+            {!doc.attached&&<button type="button" className={link} onClick={()=>{setNotice('');setReplacement(doc);}}>Replace</button>}
             {!doc.attached&&(confirm===doc.id? <><button type="button" className="font-semibold text-red-700" onClick={()=>void remove(doc.id)} disabled={Boolean(removing)}>{removing===doc.id?'Removing…':'Confirm removal'}</button><button type="button" className={link} onClick={()=>setConfirm('')}>Cancel</button></>:<button type="button" className="font-semibold text-red-700" onClick={()=>setConfirm(doc.id)}>Remove</button>)}</div>
         </article>)}
         <PageNav page={page} change={setPage} busy={resource.pending} pagination={resource.value?.pagination}/>
@@ -272,65 +297,90 @@ export function DashboardJobsView(){
   </>;
 }
 
+function ProfileSnapshot({profile}:{profile:Profile}) {
+  return <dl className="grid gap-3 text-sm sm:grid-cols-2">
+    {([['Full name',profile.fullName],['Email address',profile.email],['Phone number',profile.phone],...profileRequirementFields.map(key=>[profileRequirementLabels[key],Array.isArray(profile[key])?(profile[key] as string[]).join(', '):profile[key]])] as [string,string|number|null|undefined][]).map(([label,value])=><div key={label} className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3"><dt className="text-xs font-semibold text-slate-500">{label}</dt><dd className="mt-1 break-words font-medium text-slate-900">{value===null||value===undefined||value===''?'Not provided':value}</dd></div>)}
+  </dl>;
+}
+
 export function ApplyView({job}: {job:PublicJob}) {
+  const requirements=job.applicationRequirements??noAdditionalRequirements();
   const [page,setPage]=useState(1);
   const docs=useResource(useCallback((signal:AbortSignal)=>api.documents(page,signal),[page]));
   const profile=useResource(useCallback((signal:AbortSignal)=>api.profile(signal),[]));
   const [resume,setResume]=useState<ApplicantDocument>();
-  const [certs,setCerts]=useState<ApplicantDocument[]>([]);
+  const [supporting,setSupporting]=useState<ApplicantDocument[]>([]);
   const [ack,setAck]=useState(false);
-  const [review,setReview]=useState(false);
+  const [step,setStep]=useState(0);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [success,setSuccess]=useState('');
-  const profileReady=!!(profile.value?.data.fullName.trim()&&profile.value.data.email&&isApplicantPhone(profile.value.data.phone));
+  const [blocked,setBlocked]=useState(false);
+  const p=profile.value?.data;
+  const missingProfile=p?[...(!p.fullName.trim()?['Full name']:[]),...(!p.email?['Email address']:[]),...(!isApplicantPhone(p.phone)?['Phone number']:[]),...requirements.profileFields.filter(key=>!requiredValuePresent(p[key])).map(key=>profileRequirementLabels[key])]:[];
+  const profileReady=Boolean(p&&!missingProfile.length&&!profile.error&&!profile.pending);
+  const missingDocs=requirements.documentKinds.filter(kind=>!documentRequirementMet(kind,supporting.map(d=>d.kind)));
+  const docsReady=Boolean(resume&&!missingDocs.length&&!docs.error&&!docs.pending);
+  const editProfile=APPLICANT_HOME+'/profile?returnTo='+encodeURIComponent(applyPath(job.slug));
+  function go(next:number){setError('');setAck(false);setStep(next);}
   async function submit(e:FormEvent) {
     e.preventDefault();
-    if (busy||!review||!resume||!profileReady||!ack||success) return;
+    if (busy||step!==3||!resume||!profileReady||!docsReady||!ack||success||blocked) return;
     setError('');setBusy(true);
     try {
-      const reply=await api.submit(job.id,resume.id,certs.map(doc=>doc.id));
+      const reply=await api.submit(job.id,resume.id,supporting.map(doc=>doc.id));
       setSuccess(reply.data.reference);
     } catch(e){
-      if(e instanceof ApplicantWorkspaceError && e.code==='ALREADY_APPLIED') setError('You already applied for this role. Check My Applications for your status.');
-      else if(e instanceof ApplicantWorkspaceError && e.code==='JOB_NOT_OPEN') setError('This role is no longer accepting applications.');
-      else if(e instanceof ApplicantWorkspaceError && e.code==='PROFILE_INCOMPLETE')setError('Finish the required fields in My Profile before applying.');
-      else if(e instanceof ApplicantWorkspaceError && e.code==='INVALID_APPLICATION_DOCUMENTS')setError('Check that your selected documents are still available, then choose them again.');
-      else setError(actionError(e,'Could not submit your application. Please try again.'));
+      if(e instanceof ApplicantWorkspaceError && e.code==='ALREADY_APPLIED'){setBlocked(true);setError('You already applied for this role. Check My Applications for your status.');}
+      else if(e instanceof ApplicantWorkspaceError && e.code==='JOB_NOT_OPEN'){setBlocked(true);setError('This role is no longer accepting applications.');}
+      else if(e instanceof ApplicantWorkspaceError && e.code==='PROFILE_INCOMPLETE'){setStep(1);setAck(false);profile.refresh();setError('Required profile information is incomplete. The recruiter may have updated this role. Refresh the role if needed.');}
+      else if(e instanceof ApplicantWorkspaceError && e.code==='REQUIRED_DOCUMENTS_MISSING'){setStep(2);setAck(false);setError('Attach all required supporting documents. Refresh the job if its requirements have changed.');}
+      else if(e instanceof ApplicantWorkspaceError && e.code==='INVALID_APPLICATION_DOCUMENTS'){setStep(2);setAck(false);setResume(undefined);setSupporting([]);docs.refresh();setError('Check that your selected documents are still available, then choose them again.');}
+      else setError('Submission could not be confirmed. Check My Applications for an existing reference before trying again.');
     } finally {setBusy(false);}
   }
-  if(success) return <>{title('Application submitted',job.title)}<section className={card+' space-y-4'}><p role="status">Your reference number is <strong>{success}</strong>.</p><Link href={APPLICANT_HOME+'/applications'} className={link}>Go to My Applications</Link></section></>;
+  if(success) return <>{title('Application submitted',job.title)}<section className={card+' space-y-4'}><CheckCircle2 className="text-emerald-600" size={42}/><p role="status">Your reference number is <strong className="break-all">{success}</strong>.</p><Link href={APPLICANT_HOME+'/applications'} className={primary}>Go to My Applications</Link></section></>;
   return <><Link href={APPLICANT_HOME+'/jobs'} className={link+' mb-4 inline-block text-sm'}>← Back to Find Jobs</Link>{title('Apply for '+job.title,job.department+' · '+job.location+' · '+job.workMode)}
-    <ol aria-label="Application progress" className="mb-5 grid gap-2 sm:grid-cols-3">{['Check profile','Choose documents','Review and submit'].map((step,index)=>{const done=index===0?profileReady:index===1?Boolean(review&&resume):false;const current=index===(review?2:profileReady?1:0);return <li key={step} aria-current={current?'step':undefined} className={`flex items-center gap-2 rounded-lg border px-3 py-3 text-sm font-semibold ${current?'border-blue-400 bg-blue-50 text-blue-900':'border-slate-200 bg-white text-slate-600'}`}><span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs ${done?'bg-emerald-100 text-emerald-700':current?'bg-blue-800 text-white':'bg-slate-100 text-slate-600'}`}>{done?'✓':index+1}</span>{step}</li>})}</ol>
-    <div className={card+' space-y-5'}><Alert message={error||profile.error||docs.error}/>
-      {profile.value&&<section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-widest text-slate-500">Applicant details</p><p className="mt-1 break-words font-semibold">{profile.value.data.fullName}</p><p className="break-all text-sm text-slate-600">{profile.value.data.email}</p><p className="text-sm text-slate-600">{profile.value.data.phone || 'Phone required'}</p></div><Link className={secondary} href={APPLICANT_HOME+'/profile?returnTo='+encodeURIComponent(applyPath(job.slug))}>Edit profile</Link></section>}
-      {(!profile.value&&profile.pending)&&<p role="status">Checking your profile…</p>}
-      {profile.value&&!profileReady&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm">Complete the required fields in <Link className={link} href={APPLICANT_HOME+'/profile?returnTo='+encodeURIComponent(applyPath(job.slug))}>My Profile</Link> first, then return to this application.</p>}
-      {review ? <form onSubmit={submit} aria-busy={busy} className="space-y-4">
-        <h2 className="text-lg font-semibold">Review and submit</h2>
-        <dl className="space-y-2 break-words text-sm">
-          <div><dt className="font-semibold">Applicant</dt><dd>{profile.value?.data.fullName} · {profile.value?.data.email} · {profile.value?.data.phone}</dd></div>
-          <div><dt className="font-semibold">Résumé</dt><dd>{resume?.fileName}</dd></div>
-          <div><dt className="font-semibold">Certificates (optional)</dt><dd>{certs.map(doc=>doc.fileName).join(', ')||'None selected'}</dd></div>
-        </dl>
-        <p className="rounded-xl bg-softblue-50 p-3 text-sm">We use your profile and selected files to review this application. Authorized recruitment staff can view the submission and its documents. Later changes to your profile won’t change this submission.</p>
-        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)} className="mt-1"/> I acknowledge how my information and documents will be used for recruitment.</label>
-        <div className="flex flex-wrap gap-3"><button type="button" className={secondary} disabled={busy} onClick={()=>{setAck(false);setReview(false);}}>Edit selection</button><button className={primary} disabled={busy||!ack||!profileReady}>{busy?'Submitting…':'Submit application'}</button></div>
-      </form> : <>
-        <h2 className="text-lg font-semibold">Choose your documents</h2>
-        <p className="text-sm text-brandText-secondary">One PDF résumé is required. Certificates are optional.</p>
-        <DocumentUploader onlyResume onUploaded={doc=>{setResume(doc);if(page!==1)setPage(1);else docs.refresh();}}/>
-        <div className="space-y-2" aria-busy={docs.pending}>
-          <p className="break-all text-sm">{resume ? 'Selected résumé: '+resume.fileName : 'No résumé selected'}</p>
-          <p className="break-all text-sm">{certs.length} certificate{certs.length===1?'':'s'} selected{certs.length?' — '+certs.map(doc=>doc.fileName).join(', '):''}</p>
-          {docs.pending&&!docs.value&&<p role="status">Loading saved documents…</p>}
-          {docs.value?.data.map(doc=><label key={doc.id} className="flex items-center gap-2 break-all rounded-xl border border-brandBorder p-2 text-sm">
-            {doc.kind==='RESUME'?<input type="radio" name="selected-resume" checked={resume?.id===doc.id} onChange={()=>setResume(doc)}/>:<input type="checkbox" checked={certs.some(d=>d.id===doc.id)} onChange={e=>{if(e.target.checked&&certs.length>=9){setError('Select up to nine certificates.');return;} setError('');setCerts(current=>e.target.checked?[...current,doc]:current.filter(d=>d.id!==doc.id));}}/>}{doc.fileName} <span className="text-xs text-brandText-secondary">({doc.kind==='RESUME'?'résumé':'certificate'})</span>
+    <ol aria-label="Application progress" className="mb-5 grid gap-2 sm:grid-cols-4">{['Review job','Applicant profile','Documents','Review & submit'].map((label,index)=><li key={label} aria-current={step===index?'step':undefined} className={`flex items-center gap-2 rounded-lg border px-3 py-3 text-sm font-semibold ${step===index?'border-blue-400 bg-blue-50 text-blue-900':'border-slate-200 bg-white text-slate-600'}`}><span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs ${index<step?'bg-emerald-100 text-emerald-700':index===step?'bg-blue-800 text-white':'bg-slate-100 text-slate-600'}`}>{index<step?'✓':index+1}</span>{label}</li>)}</ol>
+    <div className={card+' space-y-5'}><Alert message={error}/>
+      {step===0&&<>
+        <h2 className="text-lg font-bold">Job overview</h2>
+        <div className="grid gap-3 text-sm sm:grid-cols-3">{[['Employment',job.employmentType],['Experience',job.experience],['Deadline (India)',job.deadline??'No fixed deadline'],['Openings',job.openings],['Salary',job.salaryRange??'Not disclosed']].map(([label,value])=><div key={label} className="rounded-lg border p-3"><p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-1 font-medium">{value}</p></div>)}</div>
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{job.summary}</p>
+        {([['Responsibilities',job.responsibilities],['Qualifications',job.qualifications],['Technical skills',job.technicalSkills]] as const).map(([label,items])=>Boolean(items?.length)&&<section key={label}><h3 className="font-semibold">{label}</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">{items.map((value,i)=><li key={i}>{value}</li>)}</ul></section>)}
+        <section className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm"><h3 className="font-semibold">Required to apply</h3><p className="mt-2">Full name, email, phone number and a PDF résumé.</p>{requirements.profileFields.length>0&&<p className="mt-2">Profile details: {requirements.profileFields.map(key=>profileRequirementLabels[key]).join(', ')}.</p>}{requirements.documentKinds.length>0&&<p className="mt-2">Supporting documents: {requirements.documentKinds.map(kind=>kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]).join(', ')}.</p>}</section>
+        <button className={primary} type="button" onClick={()=>go(1)}>Continue to profile <ArrowRight size={16} className="ml-2"/></button>
+      </>}
+      {step===1&&<>
+        <h2 className="text-lg font-bold">Review your applicant profile</h2><p className="text-sm text-slate-600">These saved details will be included in this application. Update missing information before proceeding.</p>
+        <Alert message={profile.error}/>{profile.error&&<button type="button" className={secondary} onClick={profile.refresh}>Try again</button>}{profile.pending&&!p&&<p role="status">Loading your profile…</p>}
+        {p&&<ProfileSnapshot profile={p}/>}
+        {p&&missingProfile.length>0&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Required for this role: {missingProfile.join(', ')}.</p>}
+        <div className="flex flex-wrap gap-3"><button type="button" className={secondary} onClick={()=>go(0)}>Back</button><Link className={secondary} href={editProfile}>Edit profile</Link><button type="button" className={primary} disabled={!profileReady} onClick={()=>go(2)}>Continue to documents</button></div>
+      </>}
+      {step===2&&<>
+        <h2 className="text-lg font-bold">Select or upload documents</h2><p className="text-sm text-slate-600">Select one PDF résumé, any role-required certificates, and additional relevant supporting files (up to nine).</p>
+        <section className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm"><h3 className="font-semibold">Required documents</h3><p className={resume?'text-emerald-800':'text-amber-800'}>{resume?'✓':'○'} Résumé / CV: {resume?.fileName??'Not selected'}</p>{requirements.documentKinds.map(kind=><p key={kind} className={missingDocs.includes(kind)?'text-amber-800':'text-emerald-800'}>{missingDocs.includes(kind)?'○':'✓'} {kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]}</p>)}</section>
+        <DocumentUploader onUploaded={doc=>{if(doc.kind==='RESUME')setResume(doc);else if(supporting.length<9)setSupporting(current=>[...current,doc]);if(page!==1)setPage(1);else docs.refresh();}}/>
+        <Alert message={docs.error}/>{docs.error&&<button className={secondary} type="button" onClick={docs.refresh}>Try again</button>}
+        <div className="space-y-2" aria-busy={docs.pending}><h3 className="font-semibold">Saved documents</h3>
+          {docs.pending&&!docs.value&&<p role="status">Loading saved files…</p>}{docs.value?.data.length===0&&<p className="text-sm text-slate-600">No files uploaded yet.</p>}
+          {docs.value?.data.map(doc=><label key={doc.id} className="flex items-center gap-3 break-all rounded-lg border border-slate-200 p-3 text-sm">
+            {doc.kind==='RESUME'?<input type="radio" name="selected-resume" checked={resume?.id===doc.id} onChange={()=>setResume(doc)}/>:<input type="checkbox" checked={supporting.some(d=>d.id===doc.id)} onChange={e=>{if(e.target.checked&&supporting.length>=9){setError('Select up to nine supporting files.');return;}setError('');setSupporting(current=>e.target.checked?[...current,doc]:current.filter(d=>d.id!==doc.id));}}/>}<span className="min-w-0 grow"><span className="block font-semibold">{doc.fileName}</span><span className="text-xs text-slate-500">{documentLabels[doc.kind]} · {Math.ceil(doc.sizeBytes/1024)} KB</span></span>
           </label>)}
           <PageNav page={page} change={setPage} busy={docs.pending} pagination={docs.value?.pagination}/>
         </div>
-        <button type="button" className={primary} disabled={!profileReady||!resume} onClick={()=>{setError('');setReview(true);}}>Review application</button>
+        {supporting.length>0&&<section className="rounded-lg border p-3"><h3 className="text-sm font-semibold">Selected supporting files ({supporting.length}/9)</h3><ul className="mt-2 space-y-2">{supporting.map(doc=><li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 break-all text-sm"><span>{doc.fileName} · {documentLabels[doc.kind]}</span><button type="button" className={link} onClick={()=>setSupporting(current=>current.filter(d=>d.id!==doc.id))}>Remove from selection</button></li>)}</ul></section>}
+        <div className="flex flex-wrap gap-3"><button type="button" className={secondary} onClick={()=>go(1)}>Back</button><button type="button" className={primary} disabled={!profileReady||!docsReady} onClick={()=>go(3)}>Review application</button></div>
       </>}
+      {step===3&&<form onSubmit={submit} aria-busy={busy} className="space-y-5">
+        <h2 className="text-lg font-bold">Review and submit</h2><p className="text-sm text-slate-600">Review the exact profile and files you are sending to GTSInfo recruitment for {job.title}.</p>
+        {p&&<ProfileSnapshot profile={p}/>}
+        <section className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm"><h3 className="font-semibold">Attached files</h3><p className="mt-2 break-all">Résumé: {resume?.fileName}</p><ul className="mt-2 space-y-1">{supporting.map(doc=><li key={doc.id} className="break-all">{documentLabels[doc.kind]}: {doc.fileName}</li>)}</ul></section>
+        <p className="rounded-xl bg-blue-50 p-4 text-sm leading-relaxed">Your profile and selected documents are used to assess this application. Authorized recruitment staff may access this submission. Later profile or document changes will not alter your submitted record.</p>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)} className="mt-1"/> I acknowledge how my information and documents will be used for recruitment.</label>
+        <div className="flex flex-wrap gap-3"><button type="button" className={secondary} disabled={busy} onClick={()=>go(2)}>Back to documents</button><button className={primary} disabled={busy||blocked||!ack||!profileReady||!docsReady}>{busy?'Submitting…':'Submit application'}</button></div>
+      </form>}
       <p className="text-sm"><Link href={APPLICANT_HOME+'/applications'} className={link}>My Applications</Link> · <Link className={link} href={APPLICANT_HOME+'/documents'}>My Documents</Link></p>
     </div>
   </>;
@@ -361,8 +411,8 @@ export function ApplicationsView(){
       {selected&&<section className="space-y-2 rounded-xl bg-softblue-50 p-4 text-sm" aria-busy={detailBusy}>
         {detailBusy&&<p role="status">Loading application details…</p>}<Alert message={detailError}/>
         {detail&&<><h2 className="font-semibold">{detail.jobTitle} · {detail.reference}</h2><div className="flex flex-wrap items-center gap-2"><StatusBadge status={detail.status}/><span className="text-xs text-slate-500">Last updated {formatDate(detail.updatedAt)}</span></div><ol aria-label="Application status" className="grid gap-2 sm:grid-cols-3">{[["Submitted",true],["Under Review",detail.status!=="SUBMITTED"],[detail.status==="REJECTED"?"Rejected":"Shortlisted",detail.status==="REJECTED"||detail.status==="SHORTLISTED"]].map(([label,done])=><li key={String(label)} className={`rounded-lg border p-3 text-sm ${done?"border-blue-200 bg-white font-semibold text-slate-800":"border-slate-200 text-slate-500"}`}>{done?"✓ ":"○ "}{label}</li>)}</ol>
-          {detail.profile&&<p>Submitted as {detail.profile.fullName}</p>}
-          <ul className="space-y-1">{detail.documents.map(doc=><li key={doc.id}><a className={link} href={api.download(doc.id)}>{doc.fileName}</a></li>)}</ul></>}
+          {detail.profile&&<><h3 className="font-semibold">Submitted profile</h3><ProfileSnapshot profile={detail.profile}/></>}
+          <ul className="space-y-1">{detail.documents.map(doc=><li key={doc.id}><a className={link} href={api.download(doc.id)}>{doc.fileName}</a> <span className="text-xs text-slate-500">· {documentLabels[doc.kind]}</span></li>)}</ul></>}
       </section>}
     </div>
   </>;

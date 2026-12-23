@@ -1,6 +1,7 @@
 export const MAX_DOCUMENT_SIZE = 3 * 1024 * 1024;
 export const PAGE_SIZE = 10;
-export type DocumentKind = 'RESUME' | 'CERTIFICATE';
+import type { DocumentKind, ApplicationRequirements } from './applicationRequirements';
+export type { DocumentKind } from './applicationRequirements';
 export type ApplicantStatus = 'SUBMITTED' | 'UNDER_REVIEW' | 'SHORTLISTED' | 'REJECTED';
 export interface Profile {
   fullName: string;
@@ -10,6 +11,12 @@ export interface Profile {
   skills: string[];
   experienceYears: number | null;
   location: string | null;
+  college: string | null;
+  graduationYear: number | null;
+  employer: string | null;
+  linkedinUrl: string | null;
+  githubUrl: string | null;
+  portfolioUrl: string | null;
 }
 export interface ApplicantDocument {
   id: string; kind: DocumentKind; fileName: string; mimeType: string; sizeBytes: number; createdAt: string; attached: boolean;
@@ -19,6 +26,7 @@ export interface ApplicationRecord {
 }
 export interface ApplicationDetail extends ApplicationRecord {
   profile: Profile;
+  requirements?: ApplicationRequirements;
   documents: ApplicantDocument[];
 }
 export interface Pager { page: number; pageSize: number; total: number; totalPages: number; }

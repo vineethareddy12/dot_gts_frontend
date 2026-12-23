@@ -1,3 +1,4 @@
+import type { ApplicationRequirements, DocumentKind } from '@/features/applicant-portal/applications/applicationRequirements';
 import type { PageMeta } from '../components/AdminPager';
 import { apiClient } from '@/services/api/apiClient';
 
@@ -30,11 +31,13 @@ export interface SubmittedProfile {
   skills?: string[] | null;
   experienceYears?: number | null;
   location?: string | null;
+  college?: string | null; graduationYear?: number | null; employer?: string | null;
+  linkedinUrl?: string | null; githubUrl?: string | null; portfolioUrl?: string | null;
 }
 
 export interface SubmittedDocument {
   id: string;
-  kind: 'RESUME' | 'CERTIFICATE';
+  kind: DocumentKind;
   fileName: string;
   mimeType: string;
   sizeBytes: number;
@@ -55,6 +58,7 @@ export interface ReviewHistory {
 }
 export interface ApplicationDetail extends ApplicationSummary {
   profile: SubmittedProfile;
+  requirements?: ApplicationRequirements;
   documents: SubmittedDocument[];
   notes: InternalNote[];
   history: ReviewHistory[];

@@ -1,3 +1,4 @@
+import type { ApplicationRequirements } from '@/features/applicant-portal/applications/applicationRequirements';
 import type { PageMeta } from '../components/AdminPager';
 import { apiClient } from '@/services/api/apiClient';
 
@@ -16,6 +17,7 @@ export type JobFields = {
   responsibilities: string[];
   qualifications: string[];
   technicalSkills: string[];
+  applicationRequirements: ApplicationRequirements;
 };
 
 export type AdminJob = JobFields & {

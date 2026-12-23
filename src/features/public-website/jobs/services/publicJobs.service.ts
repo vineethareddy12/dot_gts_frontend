@@ -1,3 +1,4 @@
+import type { ApplicationRequirements } from '@/features/applicant-portal/applications/applicationRequirements';
 import type { Job } from '@/types';
 
 export type PublicJob = Omit<Job, 'status' | 'deadline' | 'salaryRange' | 'isSampleNotice'> & {
@@ -5,6 +6,7 @@ export type PublicJob = Omit<Job, 'status' | 'deadline' | 'salaryRange' | 'isSam
   deadline: string | null;
   salaryRange: string | null;
   status: 'open';
+  applicationRequirements?: ApplicationRequirements;
 };
 
 const fromApi = (job: Omit<PublicJob, 'status'>): PublicJob => ({ ...job, status: 'open' });

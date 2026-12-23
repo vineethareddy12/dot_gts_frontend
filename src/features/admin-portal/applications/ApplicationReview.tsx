@@ -1,5 +1,6 @@
 'use client';
 
+import { documentLabels, profileRequirementLabels } from '@/features/applicant-portal/applications/applicationRequirements';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Download, FileText, LockKeyhole } from 'lucide-react';
 import { ApiError } from '@/services/api/apiClient';
@@ -136,12 +137,14 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
         {tab === 'submission' && <div className="grid gap-5 p-5 lg:grid-cols-2">
           <section aria-label="Submitted profile" className="min-w-0 space-y-3">
             <h3 className="font-bold">Submitted profile</h3>
-            <p className="text-xs text-slate-600">This is a snapshot of the details the applicant submitted.</p>
+            <p className="text-xs text-slate-600">This is a snapshot of the details the applicant submitted.</p>{detail.requirements&&<p className="rounded-lg bg-blue-50 p-3 text-xs text-slate-700">Required at submission: Name, email, phone, résumé{detail.requirements.profileFields.length>0?"; "+detail.requirements.profileFields.map(key=>profileRequirementLabels[key]).join(", "):""}{detail.requirements.documentKinds.length>0?"; "+detail.requirements.documentKinds.map(kind=>kind==="CERTIFICATE"?"Any certificate":documentLabels[kind]).join(", "):""}.</p>}
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               {[
                 ['Full name', detail.profile.fullName], ['Email', detail.profile.email],
                 ['Phone', detail.profile.phone], ['Location', detail.profile.location],
-                ['Education', detail.profile.education],
+                ['Highest qualification', detail.profile.education], ['College/university', detail.profile.college],
+                ['Graduation year', detail.profile.graduationYear == null ? null : String(detail.profile.graduationYear)], ['Current/previous employer', detail.profile.employer],
+                ['LinkedIn', detail.profile.linkedinUrl], ['GitHub', detail.profile.githubUrl], ['Portfolio', detail.profile.portfolioUrl],
                 ['Experience (years)', detail.profile.experienceYears == null ? null : String(detail.profile.experienceYears)],
               ].map(([label, value]) => <div key={label} className="min-w-0 rounded-lg bg-slate-50 p-2">
                 <dt className="font-semibold">{label}</dt><dd className="whitespace-pre-wrap break-words text-slate-700">{value || 'Not provided'}</dd>
@@ -161,7 +164,7 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
                 <div className="flex min-w-0 items-start gap-2">
                   <FileText className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
                   <div className="min-w-0"><p className="break-all text-sm font-semibold">{file.fileName}</p>
-                    <p className="text-xs text-slate-600">{file.kind === 'RESUME' ? 'Résumé' : 'Certificate'} · {Math.max(1, Math.round(file.sizeBytes / 1024))} KB</p>
+                    <p className="text-xs text-slate-600">{documentLabels[file.kind]} · {Math.max(1, Math.round(file.sizeBytes / 1024))} KB</p>
                   </div>
                 </div>
                 <Button type="button" size="sm" variant="outline" loading={downloading === file.id} disabled={Boolean(downloading)}

@@ -6,6 +6,7 @@ import { ArrowUpRight, Briefcase, CheckCircle2, Clock3, FileText, MapPin, Plus, 
 import { DepartmentSelect } from '../employees/components/DepartmentSelect';
 import { AdminPager, emptyPage } from '../components/AdminPager';
 import { adminJobs, type AdminJob, type AdminJobSummary, type JobStatusCounts, type JobFields } from './adminJobs.service';
+import { documentLabels, noAdditionalRequirements, profileRequirementFields, profileRequirementLabels, supportingDocumentKinds } from '@/features/applicant-portal/applications/applicationRequirements';
 import { useAdminAuth } from '@/features/admin-portal/auth/context/AdminAuthContext';
 
 type Editor = Omit<JobFields, 'deadline' | 'salaryRange' | 'openings' | 'responsibilities' | 'qualifications' | 'technicalSkills'> & {
@@ -21,7 +22,7 @@ const blank = (): Editor => ({
   title: '', department: '', employmentType: 'Full-time', location: '',
   workMode: 'Hybrid', experience: '', openings: '1', salaryRange: '',
   deadline: '', isFeatured: false, summary: '', responsibilities: '',
-  qualifications: '', technicalSkills: '',
+  qualifications: '', technicalSkills: '', applicationRequirements: noAdditionalRequirements(),
 });
 const toEditor = (job: AdminJob): Editor => ({
   title: job.title, department: job.department, employmentType: job.employmentType,
@@ -29,6 +30,7 @@ const toEditor = (job: AdminJob): Editor => ({
   openings: String(job.openings), salaryRange: job.salaryRange ?? '', deadline: job.deadline ?? '',
   isFeatured: job.isFeatured, summary: job.summary, responsibilities: job.responsibilities.join('\n'),
   qualifications: job.qualifications.join('\n'), technicalSkills: job.technicalSkills.join('\n'),
+  applicationRequirements: job.applicationRequirements ?? noAdditionalRequirements(),
 });
 const lines = (value: string) => value.split(/\r?\n/).map((text) => text.trim()).filter(Boolean);
 const toFields = (editor: Editor): JobFields => ({
@@ -246,6 +248,16 @@ export default function AdminJobsPage() {
           <textarea className={inputClass} rows={3} value={editor[key]} onChange={(e) => setField(key, e.target.value)} />
         </label>)}
         </fieldset>
+        <fieldset className="grid min-w-0 gap-5 rounded-2xl border border-brandBorder p-4 sm:p-5">
+          <legend className="px-2 text-sm font-bold text-navy-950">03 · Applicant requirements</legend>
+          <p className="text-sm text-slate-600">Name, email, phone and a PDF résumé are always required. Choose additional information and evidence needed specifically for this role. Unchecked fields are optional.</p>
+          <section><h3 className="mb-3 text-sm font-bold">Required profile information</h3><div className="grid gap-2 sm:grid-cols-2">
+            {profileRequirementFields.map(field=><label key={field} className="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm"><input type="checkbox" checked={editor.applicationRequirements.profileFields.includes(field)} onChange={e=>setField('applicationRequirements',{...editor.applicationRequirements,profileFields:e.target.checked?[...editor.applicationRequirements.profileFields,field]:editor.applicationRequirements.profileFields.filter(value=>value!==field)})}/>{profileRequirementLabels[field]}</label>)}
+          </div></section>
+          <section><h3 className="mb-3 text-sm font-bold">Required supporting documents</h3><p className="mb-2 text-xs text-slate-500">A résumé is mandatory for every job. Select only documents relevant to this role.</p><div className="grid gap-2 sm:grid-cols-2">
+            {supportingDocumentKinds.map(kind=><label key={kind} className="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm"><input type="checkbox" checked={editor.applicationRequirements.documentKinds.includes(kind)} onChange={e=>setField('applicationRequirements',{...editor.applicationRequirements,documentKinds:e.target.checked?[...editor.applicationRequirements.documentKinds,kind]:editor.applicationRequirements.documentKinds.filter(value=>value!==kind)})}/>{kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]}</label>)}
+          </div></section>
+        </fieldset>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-brandBorder pt-4">
           <button className={primary} type="submit" disabled={busy || !editor.department}>{busy ? 'Saving…' : active ? 'Save changes' : 'Save draft'}</button>
           <button type="button" className={outline} disabled={busy} onClick={() => setMode(active ? 'preview' : 'closed')}>Cancel</button>
@@ -344,6 +356,7 @@ export default function AdminJobsPage() {
         <h3 className="text-sm font-bold">{label}</h3>
         <ul className="list-disc pl-5 text-sm">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
       </div>)}
+      <section className="mt-5 rounded-xl border border-brandBorder bg-slate-50 p-4"><h3 className="text-sm font-bold">Application requirements</h3><p className="mt-1 text-sm">Name, email, mobile number and résumé.</p><p className="mt-1 text-xs text-slate-600">Additional required profile: {(active.applicationRequirements?.profileFields??[]).map(f=>profileRequirementLabels[f]).join(', ')||'None'}</p><p className="mt-1 text-xs text-slate-600">Required supporting files: {(active.applicationRequirements?.documentKinds??[]).map(k=>k==='CERTIFICATE'?'Any certificate':documentLabels[k]).join(', ')||'None'}</p></section>
       <div className="mt-5 flex flex-wrap gap-2">
         {active.status !== 'open' && <button type="button" className={primary} disabled={busy} onClick={() => void visibility('publish')}>{active.status === 'closed' ? 'Reopen and publish' : 'Publish job'}</button>}
         {active.status === 'open' && <button type="button" className={outline} disabled={busy} onClick={() => void visibility('close')}>Close job</button>}
