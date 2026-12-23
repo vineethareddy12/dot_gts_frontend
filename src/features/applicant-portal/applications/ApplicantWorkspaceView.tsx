@@ -39,7 +39,7 @@ function useResource<T>(load: (s: AbortSignal) => Promise<T>) {
     }).finally(() => { if (!controller.signal.aborted) setPending(false); });
     return () => controller.abort();
   }, [load, version]);
-  return { value, error, pending, refresh: () => setVersion(v => v+1) };
+  return { value, error, pending, refresh: () => setVersion(v => v+1), replace: (next:T) => {setValue(next);setError('');} };
 }
 
 function Alert({message,good=false}: {message:string; good?:boolean}) {
@@ -110,7 +110,7 @@ export function ApplicantOverview({fullName}:{fullName:string}) {
   </div>;
 }
 
-function ProfileEditor({saved,onSave,requiredForJob=[]}: {saved:ProfileResult;onSave:()=>void;requiredForJob?:ProfileRequirementField[]}) {
+function ProfileEditor({saved,onSave,onCancel,requiredForJob=[]}: {saved:ProfileResult;onSave:(result:ProfileResult)=>void;onCancel?:()=>void;requiredForJob?:ProfileRequirementField[]}) {
   const original = saved.data;
   const [name,setName] = useState(original.fullName);
   const [phone,setPhone] = useState(original.phone ?? '');
@@ -148,7 +148,7 @@ function ProfileEditor({saved,onSave,requiredForJob=[]}: {saved:ProfileResult;on
     setBusy(true);
     try {
       const reply = await api.saveProfile({fullName:name.trim(),phone:telephone,education:education.trim() || null,skills:skillList,experienceYears:years,location:location.trim() || null,college:college.trim()||null,graduationYear:graduation,employer:employer.trim()||null,linkedinUrl:linkedinUrl.trim()||null,githubUrl:githubUrl.trim()||null,portfolioUrl:portfolioUrl.trim()||null});
-      setPhone(reply.data.phone ?? ''); setNotice('Profile saved.'); onSave();
+      setPhone(reply.data.phone ?? ''); setNotice('Profile saved.'); onSave(reply);
     } catch(e) { setError(actionError(e,'Check the profile fields and try again.')); }
     finally { setBusy(false); }
   }
@@ -179,7 +179,7 @@ function ProfileEditor({saved,onSave,requiredForJob=[]}: {saved:ProfileResult;on
 
       </div>
     </section>
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4"><p className="text-xs text-slate-500">* Required fields</p><button className={primary} disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4"><p className="text-xs text-slate-500">* Required fields</p><div className="flex flex-wrap gap-2">{onCancel&&<button type="button" className={secondary} disabled={busy} onClick={onCancel}>Cancel</button>}<button className={primary} disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div></div>
   </form>;
 }
 
@@ -194,7 +194,7 @@ export function ProfileView({returnTo,requiredForJob=[]}:{returnTo?:string;requi
         <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${isApplicantPhone(data.value.data.phone)?'bg-emerald-50 text-emerald-800':'bg-amber-50 text-amber-800'}`}>{isApplicantPhone(data.value.data.phone)?'Contact details complete':'Phone required'}</span><a href="#account-security" className={secondary}>Account Security</a></div>
       </section>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <ProfileEditor saved={data.value} onSave={data.refresh} requiredForJob={requiredForJob}/>
+        <ProfileEditor saved={data.value} onSave={data.replace} requiredForJob={requiredForJob}/>
         <ApplicantPasswordForm/>
       </div>
     </> : data.pending && <p role="status">Loading profile…</p>}
@@ -312,6 +312,8 @@ export function ApplyView({job}: {job:PublicJob}) {
   const [supporting,setSupporting]=useState<ApplicantDocument[]>([]);
   const [ack,setAck]=useState(false);
   const [step,setStep]=useState(0);
+  const [editingProfile,setEditingProfile]=useState(false);
+  const [profileNotice,setProfileNotice]=useState('');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [success,setSuccess]=useState('');
@@ -321,8 +323,7 @@ export function ApplyView({job}: {job:PublicJob}) {
   const profileReady=Boolean(p&&!missingProfile.length&&!profile.error&&!profile.pending);
   const missingDocs=requirements.documentKinds.filter(kind=>!documentRequirementMet(kind,supporting.map(d=>d.kind)));
   const docsReady=Boolean(resume&&!missingDocs.length&&!docs.error&&!docs.pending);
-  const editProfile=APPLICANT_HOME+'/profile?returnTo='+encodeURIComponent(applyPath(job.slug));
-  function go(next:number){setError('');setAck(false);setStep(next);}
+  function go(next:number){setError('');setAck(false);setEditingProfile(false);setProfileNotice('');setStep(next);}
   async function submit(e:FormEvent) {
     e.preventDefault();
     if (busy||step!==3||!resume||!profileReady||!docsReady||!ack||success||blocked) return;
@@ -354,9 +355,10 @@ export function ApplyView({job}: {job:PublicJob}) {
       {step===1&&<>
         <h2 className="text-lg font-bold">Review your applicant profile</h2><p className="text-sm text-slate-600">These saved details will be included in this application. Update missing information before proceeding.</p>
         <Alert message={profile.error}/>{profile.error&&<button type="button" className={secondary} onClick={profile.refresh}>Try again</button>}{profile.pending&&!p&&<p role="status">Loading your profile…</p>}
-        {p&&<ProfileSnapshot profile={p}/>}
+        <Alert message={profileNotice} good/>
         {p&&missingProfile.length>0&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Required for this role: {missingProfile.join(', ')}.</p>}
-        <div className="flex flex-wrap gap-3"><button type="button" className={secondary} onClick={()=>go(0)}>Back</button><Link className={secondary} href={editProfile}>Edit profile</Link><button type="button" className={primary} disabled={!profileReady} onClick={()=>go(2)}>Continue to documents</button></div>
+        {editingProfile&&profile.value ? <section aria-label="Edit applicant profile"><p className="mb-3 text-sm font-semibold text-slate-700">Update your saved details here. You will stay on this job application.</p><ProfileEditor saved={profile.value} requiredForJob={requirements.profileFields} onCancel={()=>setEditingProfile(false)} onSave={saved=>{profile.replace(saved);setEditingProfile(false);setProfileNotice('Profile saved. Review your details, then continue to documents.');}}/></section>
+          : <>{p&&<ProfileSnapshot profile={p}/>}<div className="flex flex-wrap gap-3"><button type="button" className={secondary} onClick={()=>go(0)}>Back</button><button type="button" className={secondary} disabled={!profile.value||profile.pending} onClick={()=>{setProfileNotice('');setEditingProfile(true);}}>Edit profile</button><button type="button" className={primary} disabled={!profileReady} onClick={()=>go(2)}>Continue to documents</button></div></>}
       </>}
       {step===2&&<>
         <h2 className="text-lg font-bold">Select or upload documents</h2><p className="text-sm text-slate-600">Select one PDF résumé, any role-required certificates, and additional relevant supporting files (up to nine).</p>
