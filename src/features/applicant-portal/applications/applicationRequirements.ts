@@ -1,7 +1,7 @@
 export const profileRequirementLabels = {
   education: 'Highest qualification', college: 'College or university', graduationYear: 'Graduation year',
   skills: 'Technical skills', experienceYears: 'Total experience', employer: 'Current or previous employer',
-  location: 'Current location', linkedinUrl: 'LinkedIn profile', githubUrl: 'GitHub profile', portfolioUrl: 'Portfolio URL',
+  location: 'Current location', linkedinUrl: 'LinkedIn profile', noticePeriodDays: 'Notice period / availability', githubUrl: 'GitHub profile', portfolioUrl: 'Portfolio URL', expectedSalaryAnnual: 'Expected annual salary (INR)',
 } as const;
 export type ProfileRequirementField = keyof typeof profileRequirementLabels;
 export const documentLabels = {
@@ -12,7 +12,7 @@ export const documentLabels = {
 export type DocumentKind = keyof typeof documentLabels;
 export type SupportingDocumentKind = Exclude<DocumentKind,'RESUME'>;
 export const profileRequirementFields = Object.keys(profileRequirementLabels) as ProfileRequirementField[];
-export const mandatoryProfileFields: ProfileRequirementField[] = profileRequirementFields.filter(field=>field!=='githubUrl'&&field!=='portfolioUrl');
+export const mandatoryProfileFields: ProfileRequirementField[] = profileRequirementFields.filter(field=>field!=='githubUrl'&&field!=='portfolioUrl'&&field!=='expectedSalaryAnnual');
 export const supportingDocumentKinds = (Object.keys(documentLabels) as DocumentKind[]).filter((kind):kind is SupportingDocumentKind=>kind!=='RESUME');
 export interface ApplicationRequirements { profileFields: ProfileRequirementField[]; documentKinds: SupportingDocumentKind[] }
 export const noAdditionalRequirements = ():ApplicationRequirements => ({profileFields:[...mandatoryProfileFields],documentKinds:[]});

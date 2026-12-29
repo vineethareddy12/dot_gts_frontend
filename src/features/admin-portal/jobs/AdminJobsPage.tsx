@@ -250,10 +250,10 @@ export default function AdminJobsPage() {
         </fieldset>
         <fieldset className="grid min-w-0 gap-5 rounded-2xl border border-brandBorder p-4 sm:p-5">
           <legend className="px-2 text-sm font-bold text-navy-950">03 · Applicant requirements</legend>
-          <p className="text-sm text-slate-600">Name, email, phone and a PDF résumé are mandatory. All profile fields except GitHub and portfolio are required for every job. Choose only the supporting documents needed specifically for this role.</p>
+          <p className="text-sm text-slate-600">Name, email, phone and a PDF résumé are mandatory. Notice period is required for every job. Employment history is required for experienced applicants. Choose only the supporting documents needed specifically for this role.</p>
           <section><h3 className="mb-3 text-sm font-bold">Required for every applicant</h3><div className="grid gap-2 sm:grid-cols-2">
             {mandatoryProfileFields.map(field=><div key={field} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"><CheckCircle2 size={16} className="text-emerald-700"/>{profileRequirementLabels[field]}</div>)}
-          </div><p className="mt-2 text-xs text-slate-600">GitHub and portfolio remain optional.</p></section>
+          </div><p className="mt-2 text-xs text-slate-600">Expected salary, GitHub and portfolio remain optional. Employment history is required for experienced applicants.</p></section>
           <section><h3 className="mb-3 text-sm font-bold">Required supporting documents</h3><p className="mb-2 text-xs text-slate-500">A résumé is mandatory for every job. Select only documents relevant to this role.</p><div className="grid gap-2 sm:grid-cols-2">
             {supportingDocumentKinds.map(kind=><label key={kind} className="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm"><input type="checkbox" checked={editor.applicationRequirements.documentKinds.includes(kind)} onChange={e=>setField('applicationRequirements',{...editor.applicationRequirements,documentKinds:e.target.checked?[...editor.applicationRequirements.documentKinds,kind]:editor.applicationRequirements.documentKinds.filter(value=>value!==kind)})}/>{kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]}</label>)}
           </div></section>

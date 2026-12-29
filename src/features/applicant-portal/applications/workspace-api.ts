@@ -3,6 +3,7 @@ export const PAGE_SIZE = 10;
 import type { DocumentKind, ApplicationRequirements } from './applicationRequirements';
 export type { DocumentKind } from './applicationRequirements';
 export type ApplicantStatus = 'SUBMITTED' | 'UNDER_REVIEW' | 'SHORTLISTED' | 'REJECTED';
+export interface EmploymentEntry { company:string; designation:string; startMonth:string; endMonth:string|null; current:boolean; responsibilities:string }
 export interface Profile {
   fullName: string;
   email: string;
@@ -17,6 +18,9 @@ export interface Profile {
   linkedinUrl: string | null;
   githubUrl: string | null;
   portfolioUrl: string | null;
+  noticePeriodDays?: number | null;
+  expectedSalaryAnnual?: number | null;
+  employmentHistory?: EmploymentEntry[];
 }
 export interface ApplicantDocument {
   id: string; kind: DocumentKind; fileName: string; mimeType: string; sizeBytes: number; createdAt: string; attached: boolean;

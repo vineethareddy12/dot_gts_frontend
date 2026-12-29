@@ -1,5 +1,6 @@
 'use client';
 
+import { EmploymentHistorySummary, displayNotice, displaySalary } from '@/features/applicant-portal/applications/EmploymentHistory';
 import { documentLabels, profileRequirementLabels } from '@/features/applicant-portal/applications/applicationRequirements';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Download, FileText, LockKeyhole } from 'lucide-react';
@@ -146,10 +147,12 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
                 ['Graduation year', detail.profile.graduationYear == null ? null : String(detail.profile.graduationYear)], ['Current/previous employer', detail.profile.employer],
                 ['LinkedIn', detail.profile.linkedinUrl], ['GitHub', detail.profile.githubUrl], ['Portfolio', detail.profile.portfolioUrl],
                 ['Experience (years)', detail.profile.experienceYears == null ? null : String(detail.profile.experienceYears)],
+                ['Notice period / availability',displayNotice(detail.profile.noticePeriodDays)], ['Expected annual salary (INR)',displaySalary(detail.profile.expectedSalaryAnnual)],
               ].map(([label, value]) => <div key={label} className="min-w-0 rounded-lg bg-slate-50 p-2">
                 <dt className="font-semibold">{label}</dt><dd className="whitespace-pre-wrap break-words text-slate-700">{value || 'Not provided'}</dd>
               </div>)}
             </dl>
+            <EmploymentHistorySummary entries={detail.profile.employmentHistory}/>
             <h4 className="text-sm font-bold">Skills</h4>
             {detail.profile.skills?.length
               ? <ul className="flex flex-wrap gap-2">{detail.profile.skills.map((skill, index) => <li key={skill + index}><Badge variant="neutral">{skill}</Badge></li>)}</ul>

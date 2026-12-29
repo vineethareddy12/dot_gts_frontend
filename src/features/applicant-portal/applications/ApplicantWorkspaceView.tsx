@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { ArrowRight, BriefcaseBusiness, CheckCircle2, ClipboardList, FileText, MapPin, ShieldCheck, UserRound } from 'lucide-react';
 import {
   actionError, ApplicantWorkspaceError, applicantWorkspace as api, MAX_DOCUMENT_SIZE,
-  type ApplicantDocument, type ApplicationDetail, type DocumentKind, type Pager, type Profile, type ProfileResult,
+  type ApplicantDocument, type ApplicationDetail, type DocumentKind, type Pager, type Profile, type ProfileResult, type EmploymentEntry,
 } from './workspace-api';
 import { documentLabels, documentRequirementMet, noAdditionalRequirements, mandatoryProfileFields, profileRequirementFields, profileRequirementLabels, requiredValuePresent, supportingDocumentKinds, type ProfileRequirementField } from './applicationRequirements';
+import { EmploymentHistoryEditor, EmploymentHistorySummary, historyComplete, displayNotice, displaySalary } from './EmploymentHistory';
 import ApplicantPasswordForm from '../auth/ApplicantPasswordForm';
 import { isApplicantPhone } from '../auth/applicantAuth.shared';
 import { APPLICANT_HOME, applyPath, applicantAuthLink } from './apply-path';
@@ -76,6 +77,7 @@ export function ApplicantOverview({fullName}:{fullName:string}) {
     {label:'Personal details', done:Boolean(p.fullName.trim() && p.email), optional:false},
     {label:'Phone number', done:isApplicantPhone(p.phone), optional:false},
     ...profileRequirementFields.map(field=>({label:profileRequirementLabels[field],done:requiredValuePresent(p[field]),optional:!mandatoryProfileFields.includes(field)})),
+    {label:'Employment history',done:historyComplete(p.experienceYears,p.employmentHistory),optional:!(Number(p.experienceYears)>0)},
   ]:[];
   const requiredItems=items.filter(item=>!item.optional);
   const percent=requiredItems.length?Math.round(requiredItems.filter(i=>i.done).length/requiredItems.length*100):null;
@@ -125,6 +127,9 @@ function ProfileEditor({saved,onSave,onCancel,requiredForJob=[]}: {saved:Profile
   const [linkedinUrl,setLinkedinUrl] = useState(original.linkedinUrl ?? '');
   const [githubUrl,setGithubUrl] = useState(original.githubUrl ?? '');
   const [portfolioUrl,setPortfolioUrl] = useState(original.portfolioUrl ?? '');
+  const [noticePeriod,setNoticePeriod] = useState(original.noticePeriodDays?.toString()??'');
+  const [salary,setSalary] = useState(original.expectedSalaryAnnual?.toString()??'');
+  const [history,setHistory] = useState<EmploymentEntry[]>(original.employmentHistory??[]);
   const roleMarker = (field:ProfileRequirementField) => mandatoryProfileFields.includes(field)?<span className="text-red-700">*</span>:<span className="text-xs font-normal text-slate-500">(optional)</span>;
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
@@ -145,13 +150,18 @@ function ProfileEditor({saved,onSave,onCancel,requiredForJob=[]}: {saved:Profile
     if (!isApplicantPhone(telephone)) return setError('Enter a valid phone number, including country code if needed.');
     if (years !== null && (!Number.isFinite(years) || years < 0 || years > 60 || Math.abs(years*10-Math.round(years*10))>0.00001)) return setError('Enter 0 to 60 years, with up to one decimal place.');
     const skillList = skills.split(',').map(s=>s.trim()).filter(Boolean);
-    const values = {education,college,graduationYear:graduation,skills:skillList,experienceYears:years,employer,location,linkedinUrl};
+    const noticePeriodDays=noticePeriod.trim()===''?null:Number(noticePeriod);
+    const expectedSalaryAnnual=salary.trim()===''?null:Number(salary);
+    if(noticePeriodDays===null||!Number.isInteger(noticePeriodDays)||noticePeriodDays<0||noticePeriodDays>365)return setError('Enter a notice period in days, from 0 (Immediate joiner) to 365.');
+    if(expectedSalaryAnnual!==null&&(!Number.isInteger(expectedSalaryAnnual)||expectedSalaryAnnual<1||expectedSalaryAnnual>100000000))return setError('Enter a valid annual salary in INR, or leave it blank.');
+    if(!historyComplete(years,history))return setError('Complete employment history, including dates and responsibilities, for each experience entry.');
+    const values = {education,college,graduationYear:graduation,skills:skillList,experienceYears:years,employer,location,linkedinUrl,noticePeriodDays};
     const missing = mandatoryProfileFields.filter(key=>!requiredValuePresent(values[key as keyof typeof values]));
     if(missing.length)return setError('Complete all required fields: '+missing.map(key=>profileRequirementLabels[key]).join(', ')+'.');
     if (skillList.length > 30 || skillList.some(s=>s.length > 60)) return setError('Use up to 30 skills, each at most 60 characters.');
     setBusy(true);
     try {
-      const reply = await api.saveProfile({fullName:name.trim(),phone:telephone,education:education.trim() || null,skills:skillList,experienceYears:years,location:location.trim() || null,college:college.trim()||null,graduationYear:graduation,employer:employer.trim()||null,linkedinUrl:linkedinUrl.trim()||null,githubUrl:githubUrl.trim()||null,portfolioUrl:portfolioUrl.trim()||null});
+      const reply = await api.saveProfile({fullName:name.trim(),phone:telephone,education:education.trim() || null,skills:skillList,experienceYears:years,location:location.trim() || null,college:college.trim()||null,graduationYear:graduation,employer:employer.trim()||null,linkedinUrl:linkedinUrl.trim()||null,githubUrl:githubUrl.trim()||null,portfolioUrl:portfolioUrl.trim()||null,noticePeriodDays,expectedSalaryAnnual,employmentHistory:history});
       setPhone(reply.data.phone ?? ''); setNotice('Profile saved.'); onSave(reply);
     } catch(e) { setError(actionError(e,'Check the profile fields and try again.')); }
     finally { setBusy(false); }
@@ -164,7 +174,7 @@ function ProfileEditor({saved,onSave,onCancel,requiredForJob=[]}: {saved:Profile
       <label className="text-sm font-semibold">Account email <span className="text-red-700">*</span><input className={field+' bg-slate-50'} readOnly value={original.email}/><span className="mt-1 block text-xs font-normal text-slate-500">Your sign-in email cannot be edited here.</span></label>
       <label className="text-sm font-semibold">Phone number <span className="text-red-700">*</span><input className={field} type="tel" maxLength={24} required autoComplete="tel" placeholder="Include country code if needed" value={phone} onChange={e=>setPhone(e.target.value)}/></label>
     </div>
-    <section className="border-t border-slate-200 pt-5"><div className="mb-4 flex items-start gap-3"><span className="rounded-lg bg-blue-50 p-2.5 text-blue-800"><BriefcaseBusiness size={22}/></span><div><h2 className="text-lg font-bold text-slate-900">Professional Details</h2><p className="mt-1 text-xs text-slate-500">Complete all professional details before you can apply for a job.</p></div></div>
+    <section className="border-t border-slate-200 pt-5"><div className="mb-4 flex items-start gap-3"><span className="rounded-lg bg-blue-50 p-2.5 text-blue-800"><BriefcaseBusiness size={22}/></span><div><h2 className="text-lg font-bold text-slate-900">Professional Details</h2><p className="mt-1 text-xs text-slate-500">Complete the required professional details before applying.</p></div></div>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-semibold">Highest qualification {roleMarker("education")}<input className={field} maxLength={500} required value={education} onChange={e=>setEducation(e.target.value)}/></label>
         <label className="text-sm font-semibold">Current location {roleMarker("location")}<input className={field} maxLength={150} required value={location} onChange={e=>setLocation(e.target.value)}/></label>
@@ -181,8 +191,11 @@ function ProfileEditor({saved,onSave,onCancel,requiredForJob=[]}: {saved:Profile
         <label className="text-sm font-semibold">GitHub profile {roleMarker('githubUrl')}<input className={field} type="url" maxLength={500} placeholder="https://github.com/..." value={githubUrl} onChange={e=>setGithubUrl(e.target.value)}/></label>
         <label className="text-sm font-semibold">Portfolio URL {roleMarker('portfolioUrl')}<input className={field} type="url" maxLength={500} placeholder="https://..." value={portfolioUrl} onChange={e=>setPortfolioUrl(e.target.value)}/></label>
 
+        <label className="text-sm font-semibold">Notice period / availability {roleMarker('noticePeriodDays')}<input className={field} type="number" min={0} max={365} step={1} required placeholder="0 for immediate joiner" value={noticePeriod} onChange={e=>setNoticePeriod(e.target.value)}/><span className="block text-xs font-normal text-slate-500 mt-1">Days until you can join. Enter 0 if immediately available.</span></label>
+        <label className="text-sm font-semibold">Expected annual salary (INR) {roleMarker('expectedSalaryAnnual')}<input className={field} type="number" min={1} max={100000000} step={1} placeholder="e.g. 600000" value={salary} onChange={e=>setSalary(e.target.value)}/><span className="block text-xs font-normal text-slate-500 mt-1">Optional CTC expectation in rupees per year.</span></label>
       </div>
     </section>
+    <EmploymentHistoryEditor entries={history} onChange={setHistory} required={Number(experience)>0}/>
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4"><p className="text-xs text-slate-500">* Required fields</p><div className="flex flex-wrap gap-2">{onCancel&&<button type="button" className={secondary} disabled={busy} onClick={onCancel}>Cancel</button>}<button className={primary} disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div></div>
   </form>;
 }
@@ -195,7 +208,7 @@ export function ProfileView({returnTo,requiredForJob=[]}:{returnTo?:string;requi
     {data.value ? <>
       <section className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex min-w-0 items-center gap-4"><span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#0b203b] text-xl font-bold text-white">{data.value.data.fullName.trim().split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join('')}</span><div className="min-w-0"><h2 className="break-words text-xl font-bold">{data.value.data.fullName}</h2><p className="mt-1 break-all text-sm text-slate-600">{data.value.data.email}</p><p className="mt-1 text-xs font-medium text-slate-500">Applicant account</p></div></div>
-        <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${isApplicantPhone(data.value.data.phone)&&mandatoryProfileFields.every(key=>requiredValuePresent(data.value!.data[key]))?'bg-emerald-50 text-emerald-800':'bg-amber-50 text-amber-800'}`}>{isApplicantPhone(data.value.data.phone)&&mandatoryProfileFields.every(key=>requiredValuePresent(data.value!.data[key]))?'Required profile complete':'Required profile incomplete'}</span><a href="#account-security" className={secondary}>Account Security</a></div>
+        <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${isApplicantPhone(data.value.data.phone)&&mandatoryProfileFields.every(key=>requiredValuePresent(data.value!.data[key]))&&historyComplete(data.value.data.experienceYears,data.value.data.employmentHistory)?'bg-emerald-50 text-emerald-800':'bg-amber-50 text-amber-800'}`}>{isApplicantPhone(data.value.data.phone)&&mandatoryProfileFields.every(key=>requiredValuePresent(data.value!.data[key]))&&historyComplete(data.value.data.experienceYears,data.value.data.employmentHistory)?'Required profile complete':'Required profile incomplete'}</span><a href="#account-security" className={secondary}>Account Security</a></div>
       </section>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <ProfileEditor saved={data.value} onSave={data.replace} requiredForJob={requiredForJob}/>
@@ -302,9 +315,9 @@ export function DashboardJobsView(){
 }
 
 function ProfileSnapshot({profile}:{profile:Profile}) {
-  return <dl className="grid gap-3 text-sm sm:grid-cols-2">
-    {([['Full name',profile.fullName],['Email address',profile.email],['Phone number',profile.phone],...profileRequirementFields.map(key=>[profileRequirementLabels[key],Array.isArray(profile[key])?(profile[key] as string[]).join(', '):profile[key]])] as [string,string|number|null|undefined][]).map(([label,value])=><div key={label} className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3"><dt className="text-xs font-semibold text-slate-500">{label}</dt><dd className="mt-1 break-words font-medium text-slate-900">{value===null||value===undefined||value===''?'Not provided':value}</dd></div>)}
-  </dl>;
+  return <><dl className="grid gap-3 text-sm sm:grid-cols-2">
+    {([['Full name',profile.fullName],['Email address',profile.email],['Phone number',profile.phone],...profileRequirementFields.map(key=>[profileRequirementLabels[key],key==='noticePeriodDays'?displayNotice(profile.noticePeriodDays):key==='expectedSalaryAnnual'?displaySalary(profile.expectedSalaryAnnual):Array.isArray(profile[key])?(profile[key] as string[]).join(', '):profile[key]])] as [string,string|number|null|undefined][]).map(([label,value])=><div key={label} className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3"><dt className="text-xs font-semibold text-slate-500">{label}</dt><dd className="mt-1 break-words font-medium text-slate-900">{value===null||value===undefined||value===''?'Not provided':value}</dd></div>)}
+  </dl><EmploymentHistorySummary entries={profile.employmentHistory} /></>;
 }
 
 export function ApplyView({job}: {job:PublicJob}) {
@@ -323,7 +336,7 @@ export function ApplyView({job}: {job:PublicJob}) {
   const [success,setSuccess]=useState('');
   const [blocked,setBlocked]=useState(false);
   const p=profile.value?.data;
-  const missingProfile=p?[...(!p.fullName.trim()?['Full name']:[]),...(!p.email?['Email address']:[]),...(!isApplicantPhone(p.phone)?['Phone number']:[]),...requirements.profileFields.filter(key=>!requiredValuePresent(p[key])).map(key=>profileRequirementLabels[key])]:[];
+  const missingProfile=p?[...(!p.fullName.trim()?['Full name']:[]),...(!p.email?['Email address']:[]),...(!isApplicantPhone(p.phone)?['Phone number']:[]),...requirements.profileFields.filter(key=>!requiredValuePresent(p[key])).map(key=>profileRequirementLabels[key]),...(!historyComplete(p.experienceYears,p.employmentHistory)?['Employment history']:[])]:[];
   const profileReady=Boolean(p&&!missingProfile.length&&!profile.error&&!profile.pending);
   const missingDocs=requirements.documentKinds.filter(kind=>!documentRequirementMet(kind,supporting.map(d=>d.kind)));
   const docsReady=Boolean(resume&&!missingDocs.length&&!docs.error&&!docs.pending);
@@ -353,7 +366,7 @@ export function ApplyView({job}: {job:PublicJob}) {
         <div className="grid gap-3 text-sm sm:grid-cols-3">{[['Employment',job.employmentType],['Experience',job.experience],['Deadline (India)',job.deadline??'No fixed deadline'],['Openings',job.openings],['Salary',job.salaryRange??'Not disclosed']].map(([label,value])=><div key={label} className="rounded-lg border p-3"><p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-1 font-medium">{value}</p></div>)}</div>
         <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{job.summary}</p>
         {([['Responsibilities',job.responsibilities],['Qualifications',job.qualifications],['Technical skills',job.technicalSkills]] as const).map(([label,items])=>Boolean(items?.length)&&<section key={label}><h3 className="font-semibold">{label}</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">{items.map((value,i)=><li key={i}>{value}</li>)}</ul></section>)}
-        <section className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm"><h3 className="font-semibold">Required to apply</h3><p className="mt-2">Full name, email, phone number and a PDF résumé. You must provide the profile information below before continuing.</p>{requirements.profileFields.length>0&&<p className="mt-2">Required profile details: {requirements.profileFields.map(key=>profileRequirementLabels[key]).join(', ')}.</p>}{requirements.documentKinds.length>0&&<p className="mt-2">Supporting documents: {requirements.documentKinds.map(kind=>kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]).join(', ')}.</p>}</section>
+        <section className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm"><h3 className="font-semibold">Required to apply</h3><p className="mt-2">Full name, email, phone number and a PDF résumé. You must provide the profile information below before continuing. Employment history is required for experienced applicants; expected salary is optional.</p>{requirements.profileFields.length>0&&<p className="mt-2">Required profile details: {requirements.profileFields.map(key=>profileRequirementLabels[key]).join(', ')}.</p>}{requirements.documentKinds.length>0&&<p className="mt-2">Supporting documents: {requirements.documentKinds.map(kind=>kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]).join(', ')}.</p>}</section>
         <button className={primary} type="button" onClick={()=>go(1)}>Continue to profile <ArrowRight size={16} className="ml-2"/></button>
       </>}
       {step===1&&<>

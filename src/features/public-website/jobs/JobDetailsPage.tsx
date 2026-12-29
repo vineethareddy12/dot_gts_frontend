@@ -177,7 +177,7 @@ export default function JobDetailsPage({ job }: { job: PublicJob }) {
               <section className="rounded-2xl border border-brandBorder p-5">
                 <h3 className="text-lg font-bold text-brandText-primary">What you need to apply</h3>
                 <p className="mt-2 text-sm text-slate-700">Applicant account, full name, email, phone number, and a PDF résumé.</p>
-                <p className="mt-2 text-sm text-slate-700">Required profile: {mandatoryProfileFields.map(field=>profileRequirementLabels[field]).join(', ')}. GitHub and portfolio are optional.</p>
+                <p className="mt-2 text-sm text-slate-700">Required profile: {mandatoryProfileFields.map(field=>profileRequirementLabels[field]).join(', ')}. Employment history is required for experienced applicants. Expected salary, GitHub and portfolio are optional.</p>
                 {Boolean(job.applicationRequirements?.documentKinds.length)&&<p className="mt-2 text-sm text-slate-700">Required supporting documents: {job.applicationRequirements?.documentKinds.map(kind=>kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]).join(', ')}.</p>}
               </section>
               {/* Bottom Apply CTA Card */}

@@ -1,3 +1,4 @@
+import type { EmploymentEntry } from '@/features/applicant-portal/applications/workspace-api';
 import type { ApplicationRequirements, DocumentKind } from '@/features/applicant-portal/applications/applicationRequirements';
 import type { PageMeta } from '../components/AdminPager';
 import { apiClient } from '@/services/api/apiClient';
@@ -33,6 +34,7 @@ export interface SubmittedProfile {
   location?: string | null;
   college?: string | null; graduationYear?: number | null; employer?: string | null;
   linkedinUrl?: string | null; githubUrl?: string | null; portfolioUrl?: string | null;
+  noticePeriodDays?: number | null; expectedSalaryAnnual?: number | null; employmentHistory?: EmploymentEntry[];
 }
 
 export interface SubmittedDocument {
