@@ -1,3 +1,4 @@
+import type { ApplicationPipeline } from '@/features/applicant-portal/applications/RecruitmentTimeline';
 import type { EmploymentEntry } from '@/features/applicant-portal/applications/workspace-api';
 import type { ApplicationRequirements, DocumentKind } from '@/features/applicant-portal/applications/applicationRequirements';
 import type { PageMeta } from '../components/AdminPager';
@@ -20,6 +21,7 @@ export interface ApplicationSummary {
   jobTitle: string;
   fullName: string;
   email: string;
+  interviewStage?: string | null;
   submittedAt: string;
   updatedAt: string;
 }
@@ -60,6 +62,7 @@ export interface ReviewHistory {
 }
 export interface ApplicationDetail extends ApplicationSummary {
   profile: SubmittedProfile;
+  pipeline?: ApplicationPipeline | null;
   requirements?: ApplicationRequirements;
   documents: SubmittedDocument[];
   notes: InternalNote[];
@@ -79,7 +82,11 @@ const base = '/admin/applications';
 const path = (id: string) => base + '/' + encodeURIComponent(id);
 const pageQuery = (page: number) => new URLSearchParams({ page: String(page), pageSize: '10' });
 const reads = (signal?: AbortSignal): RequestInit => ({ cache: 'no-store', signal });
+export type JobPipeline={id:string;title:string;version:number;createdAt:string|null;rounds:{name:string}[];counts:Partial<Record<ApplicationStatus,number>>;interviewProcesses:number};
 export const adminApplications = {
+  pipeline:(jobId:string,signal?:AbortSignal)=>apiClient.get<Payload<JobPipeline>>(base+'/jobs/'+encodeURIComponent(jobId)+'/pipeline',reads(signal)),
+  savePipeline:(jobId:string,expectedVersion:number,rounds:{name:string}[])=>apiClient.put<Payload<JobPipeline>>(base+'/jobs/'+encodeURIComponent(jobId)+'/pipeline',{expectedVersion,rounds}),
+  startPipeline:(id:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/pipeline/start',{}),
   list: ({ status, jobId, search, page }: ApplicationsFilter, signal?: AbortSignal) => {
     const params = pageQuery(page);
     if (status) params.set('status', status);

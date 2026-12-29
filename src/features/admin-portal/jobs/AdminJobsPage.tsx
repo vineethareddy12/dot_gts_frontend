@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, type FormEvent, useRef } from 'react';
 import Link from 'next/link';
+import JobPipelineEditor from './JobPipelineEditor';
 import { ArrowUpRight, Briefcase, CheckCircle2, Clock3, FileText, MapPin, Plus, Search } from 'lucide-react';
 import { DepartmentSelect } from '../employees/components/DepartmentSelect';
 import { AdminPager, emptyPage } from '../components/AdminPager';
@@ -357,6 +358,7 @@ export default function AdminJobsPage() {
         <ul className="list-disc pl-5 text-sm">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
       </div>)}
       <section className="mt-5 rounded-xl border border-brandBorder bg-slate-50 p-4"><h3 className="text-sm font-bold">Application requirements</h3><p className="mt-1 text-sm">Name, email, mobile number and résumé.</p><p className="mt-1 text-xs text-slate-600">Required profile: {mandatoryProfileFields.map(f=>profileRequirementLabels[f]).join(', ')}</p><p className="mt-1 text-xs text-slate-600">Required supporting files: {(active.applicationRequirements?.documentKinds??[]).map(k=>k==='CERTIFICATE'?'Any certificate':documentLabels[k]).join(', ')||'None'}</p></section>
+      <JobPipelineEditor key={active.id} jobId={active.id}/>
       <div className="mt-5 flex flex-wrap gap-2">
         {active.status !== 'open' && <button type="button" className={primary} disabled={busy} onClick={() => void visibility('publish')}>{active.status === 'closed' ? 'Reopen and publish' : 'Publish job'}</button>}
         {active.status === 'open' && <button type="button" className={outline} disabled={busy} onClick={() => void visibility('close')}>Close job</button>}

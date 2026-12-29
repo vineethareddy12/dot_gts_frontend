@@ -9,6 +9,7 @@ import {
 } from './workspace-api';
 import { documentLabels, documentRequirementMet, noAdditionalRequirements, mandatoryProfileFields, profileRequirementFields, profileRequirementLabels, requiredValuePresent, supportingDocumentKinds, type ProfileRequirementField } from './applicationRequirements';
 import { EmploymentHistoryEditor, EmploymentHistorySummary, historyComplete, displayNotice, displaySalary } from './EmploymentHistory';
+import { RecruitmentTimeline } from './RecruitmentTimeline';
 import ApplicantPasswordForm from '../auth/ApplicantPasswordForm';
 import { isApplicantPhone } from '../auth/applicantAuth.shared';
 import { APPLICANT_HOME, applyPath, applicantAuthLink } from './apply-path';
@@ -429,7 +430,7 @@ export function ApplicationsView(){
       <PageNav page={page} change={next=>{setSelected('');setPage(next);}} busy={data.pending} pagination={data.value?.pagination}/>
       {selected&&<section className="space-y-2 rounded-xl bg-softblue-50 p-4 text-sm" aria-busy={detailBusy}>
         {detailBusy&&<p role="status">Loading application details…</p>}<Alert message={detailError}/>
-        {detail&&<><h2 className="font-semibold">{detail.jobTitle} · {detail.reference}</h2><div className="flex flex-wrap items-center gap-2"><StatusBadge status={detail.status}/><span className="text-xs text-slate-500">Last updated {formatDate(detail.updatedAt)}</span></div><ol aria-label="Application status" className="grid gap-2 sm:grid-cols-3">{[["Submitted",true],["Under Review",detail.status!=="SUBMITTED"],[detail.status==="REJECTED"?"Rejected":"Shortlisted",detail.status==="REJECTED"||detail.status==="SHORTLISTED"]].map(([label,done])=><li key={String(label)} className={`rounded-lg border p-3 text-sm ${done?"border-blue-200 bg-white font-semibold text-slate-800":"border-slate-200 text-slate-500"}`}>{done?"✓ ":"○ "}{label}</li>)}</ol>
+        {detail&&<><h2 className="font-semibold">{detail.jobTitle} · {detail.reference}</h2><div className="flex flex-wrap items-center gap-2"><StatusBadge status={detail.status}/><span className="text-xs text-slate-500">Last updated {formatDate(detail.updatedAt)}</span></div><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline}/>
           {detail.profile&&<><h3 className="font-semibold">Submitted profile</h3><ProfileSnapshot profile={detail.profile}/></>}
           <ul className="space-y-1">{detail.documents.map(doc=><li key={doc.id}><a className={link} href={api.download(doc.id)}>{doc.fileName}</a> <span className="text-xs text-slate-500">· {documentLabels[doc.kind]}</span></li>)}</ul></>}
       </section>}

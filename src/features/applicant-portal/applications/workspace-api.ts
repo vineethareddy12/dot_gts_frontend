@@ -1,3 +1,4 @@
+import type { ApplicationPipeline } from './RecruitmentTimeline';
 export const MAX_DOCUMENT_SIZE = 3 * 1024 * 1024;
 export const PAGE_SIZE = 10;
 import type { DocumentKind, ApplicationRequirements } from './applicationRequirements';
@@ -30,6 +31,7 @@ export interface ApplicationRecord {
 }
 export interface ApplicationDetail extends ApplicationRecord {
   profile: Profile;
+  pipeline?: ApplicationPipeline | null;
   requirements?: ApplicationRequirements;
   documents: ApplicantDocument[];
 }

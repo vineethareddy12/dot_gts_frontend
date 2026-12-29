@@ -104,6 +104,12 @@ function ApplicationsWorkspace() {
   const requestNumber = useRef(0);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const jobId = job?.id;
+  useEffect(()=>{
+    const id=new URLSearchParams(window.location.search).get('jobId');
+    if(!id)return;
+    let active=true;adminJobs.get(id).then(j=>{if(active){setJob({id:j.id,title:j.title});setPage(1);}},()=>{});
+    return()=>{active=false;};
+  },[]);
   const refresh = useCallback(() => {
     requestNumber.current += 1;
     setRevision((revision) => revision + 1);
@@ -139,9 +145,9 @@ function ApplicationsWorkspace() {
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [search, status, jobId, page, revision]);
 
-  const syncStatus = useCallback(({ id, status, updatedAt }: ApplicationDetail) => {
+  const syncStatus = useCallback(({ id, status, updatedAt, interviewStage }: ApplicationDetail) => {
     refresh();
-    setRows((rows) => rows.map((row) => row.id === id ? { ...row, status, updatedAt } : row));
+    setRows((rows) => rows.map((row) => row.id === id ? { ...row, status, updatedAt, interviewStage } : row));
   }, [refresh]);
   const closeDetail = useCallback(() => {
     setSelectedId('');
@@ -207,7 +213,7 @@ function ApplicationsWorkspace() {
                   <p className="break-words text-xs text-slate-500">{row.reference}</p>
                 </td>
                 <td className="min-w-0 break-words p-2 md:p-3">{row.jobTitle}</td>
-                <td className="min-w-0 p-2 md:p-3"><ApplicationBadge status={row.status} /></td>
+                <td className="min-w-0 p-2 md:p-3"><ApplicationBadge status={row.status} />{row.interviewStage&&<p className="mt-1 break-words text-xs text-blue-800">{row.interviewStage} · Awaiting scheduling</p>}</td>
                 <td className="min-w-0 p-2 text-xs text-slate-600 md:p-3">{formatApplicationDate(row.submittedAt)}</td>
                 <td className="p-2 md:p-3">
                   <Button type="button" size="sm" variant="outline" aria-label={'Review application ' + row.reference}

@@ -1,4 +1,6 @@
 'use client';
+import { RecruitmentTimeline } from '@/features/applicant-portal/applications/RecruitmentTimeline';
+import Link from 'next/link';
 
 import { EmploymentHistorySummary, displayNotice, displaySalary } from '@/features/applicant-portal/applications/EmploymentHistory';
 import { documentLabels, profileRequirementLabels } from '@/features/applicant-portal/applications/applicationRequirements';
@@ -72,6 +74,12 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
     } finally { setSaving(false); }
   };
 
+  const startPipeline=async()=>{
+    if(saving||detail?.status!=='SHORTLISTED'||detail.pipeline)return;
+    setSaving(true);setStatusError('');setNotice('');
+    try{const {data}=await adminApplications.startPipeline(id);setDetail(data);onStatusChange(data);setNotice('Interview process started using the current job pipeline.');}
+    catch(error){setStatusError(error instanceof Error?error.message:'Could not start. Configure the job recruitment pipeline first.');}finally{setSaving(false);}
+  };
   const download = async (file: SubmittedDocument) => {
     if (downloading) return;
     setDownloading(file.id);
@@ -128,6 +136,7 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
             </Button>)}
           </div> : <span className="text-xs text-slate-600">No further status changes are available.</span>}
         </div>
+        {statusError&&!confirm&&<p role="alert" className="bg-red-50 p-3 text-sm text-red-800">{statusError}</p>}
         {notice && <p role="status" className="border-b border-green-100 bg-green-50 px-5 py-3 text-sm text-green-900">{notice}</p>}
         <div className="flex flex-wrap items-center gap-1 border-b border-brandBorder p-3" aria-label="Application detail views">
           {(Object.keys(tabLabels) as ReviewTab[]).map((value) =>
@@ -135,6 +144,7 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
               onClick={() => setTab(value)}>{tabLabels[value]}</Button>,
           )}
         </div>
+        {tab==='submission'&&<div className="p-5"><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline}/>{detail.status==='SHORTLISTED'&&!detail.pipeline&&<div className="mt-3 flex flex-wrap gap-2"><Button type="button" loading={saving} onClick={()=>void startPipeline()}>Start interview process</Button><Link className="rounded-lg border px-3 py-2 text-sm font-semibold" href="/admin/jobs">Configure job pipeline</Link></div>}{detail.pipeline&&<p className="mt-2 text-xs text-slate-600">This version is locked to this application. Scheduling is the next recruitment module.</p>}</div>}
         {tab === 'submission' && <div className="grid gap-5 p-5 lg:grid-cols-2">
           <section aria-label="Submitted profile" className="min-w-0 space-y-3">
             <h3 className="font-bold">Submitted profile</h3>
@@ -294,7 +304,8 @@ function InternalNotes({ id }: { id: string }) {
         <span>{text.length}/1,000 characters</span><Button type="submit" size="sm" loading={busy} disabled={!text.trim()}>Save note</Button>
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
+
+        {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
     </form>
     <Records state={notes} label="internal notes" empty="No internal notes yet." render={(note) => <>
       <p className="whitespace-pre-wrap break-words text-sm">{note.text}</p>
