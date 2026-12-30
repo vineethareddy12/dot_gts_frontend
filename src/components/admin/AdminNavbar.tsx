@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { 
@@ -12,7 +12,7 @@ import {
   ChevronDown,
   UserCircle,
   KeyRound,
-  ShieldCheck
+  ShieldCheck, Menu, X, Mail, Globe2
 } from 'lucide-react';
 import Logo from '@/components/common/Logo';
 import { useAdminAuth } from '@/features/admin-portal/auth/context/AdminAuthContext';
@@ -26,6 +26,28 @@ export function AdminNavbar() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'profile' | 'password'>('profile');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [mobileNavOpen,setMobileNavOpen] = useState(false);
+  useEffect(()=>{setMobileNavOpen(false);setIsMenuOpen(false);},[pathname]);
+  useEffect(()=>{
+    const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMobileNavOpen(false);setIsMenuOpen(false);}};
+    window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);
+  },[]);
+  const links=[
+    {label:'Dashboard',href:'/admin/dashboard',icon:LayoutDashboard},
+    {label:'Employees',href:'/admin/employees',icon:Users},
+    {label:'Jobs',href:'/admin/jobs',icon:Briefcase},
+    {label:'Applicants',href:'/admin/applicants',icon:UserCircle},
+    {label:'Applications',href:'/admin/applications',icon:ClipboardList},
+    ...((user?.role==='SUPER_ADMIN'||user?.role==='HR_MANAGER')?[{label:'Enquiries',href:'/admin/enquiries',icon:Mail}]:[]),
+    ...(user?.role==='SUPER_ADMIN'?[{label:'Website Content',href:'/admin/content',icon:Globe2}]:[])
+  ];
+  const activeLabel=links.find(item=>pathname===item.href||pathname.startsWith(item.href+'/'))?.label||'Admin portal';
+  const navLinks=()=>links.map(({label,href,icon:Icon})=>{
+    const active=pathname===href||pathname.startsWith(href+'/');
+    return <Link key={href} href={href} onClick={()=>setMobileNavOpen(false)} aria-current={active?'page':undefined}
+      className={'admin-nav-link '+(active?'admin-nav-link-active':'')}><Icon size={16} aria-hidden="true"/><span>{label}</span></Link>;
+  });
+
   
   // Profile state
   const [nameInput, setNameInput] = useState(user?.name || '');
@@ -86,83 +108,36 @@ export function AdminNavbar() {
   };
 
   return (
-    <header className="sticky top-0 z-[60] bg-white border-b border-brandBorder shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 flex items-center justify-between gap-2 py-2">
-        {/* Left: Brand Identity & Active Page */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2 md:gap-6">
-          <Link href="/admin/dashboard" className="flex items-center gap-3 group">
-            <Logo asLink={false} size="sm" />
-            <div className="h-5 w-px bg-brandBorder hidden sm:block" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-brandText-secondary hidden sm:inline">
-              Admin Portal
-            </span>
+    <header className="admin-topbar">
+      <div className="admin-topbar-inner">
+        <div className="flex min-w-0 shrink-0 items-center gap-2.5">
+          <button type="button" className="admin-mobile-trigger xl:hidden" aria-label={mobileNavOpen?'Close admin navigation':'Open admin navigation'} aria-expanded={mobileNavOpen} aria-controls="admin-mobile-navigation" onClick={()=>{setMobileNavOpen(v=>!v);setIsMenuOpen(false);}}>{mobileNavOpen?<X size={20}/>:<Menu size={20}/>}</button>
+          <Link href="/admin/dashboard" aria-label="GTSInfo Admin dashboard" className="flex shrink-0 items-center gap-2 focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md">
+            <Logo asLink={false} size="sm"/>
+            <span className="hidden sm:block text-[10px] leading-tight font-bold tracking-[.09em] text-slate-500 uppercase">Admin<br/>portal</span>
           </Link>
-
-          {/* Navigation Items (Only Implemented Active Modules) */}
-          <nav aria-label="Admin navigation" className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <Link
-              href="/admin/dashboard"
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
-                pathname === '/admin/dashboard'
-                  ? 'bg-softblue-100 text-primary'
-                  : 'text-brandText-secondary hover:text-brandText-primary hover:bg-slate-100'
-              }`}
-            >
-              <LayoutDashboard className="w-4 h-4" />
-              <span>Dashboard</span>
-            </Link>
-
-            <Link
-              href="/admin/employees"
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
-                pathname.startsWith('/admin/employees')
-                  ? 'bg-softblue-100 text-primary'
-                  : 'text-brandText-secondary hover:text-brandText-primary hover:bg-slate-100'
-              }`}
-            >
-              <Users className="w-4 h-4" />
-              <span>Employees</span>
-            </Link>
-            <Link
-              href="/admin/jobs"
-              aria-current={pathname.startsWith('/admin/jobs') ? 'page' : undefined}
-              className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${pathname.startsWith('/admin/jobs') ? 'bg-softblue-100 text-primary' : 'text-brandText-secondary hover:bg-slate-100'}`}
-            >
-              <Briefcase className="h-4 w-4" aria-hidden="true" />
-              <span>Jobs</span>
-            </Link>
-            <Link href="/admin/applicants" aria-current={pathname.startsWith('/admin/applicants')?'page':undefined} className={"flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold "+(pathname.startsWith('/admin/applicants')?'bg-softblue-100 text-primary':'text-brandText-secondary hover:bg-slate-100')}><UserCircle className="h-4 w-4"/><span>Applicants</span></Link>
-            <Link
-              href="/admin/applications"
-              aria-current={pathname.startsWith('/admin/applications') ? 'page' : undefined}
-              className={"flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors " + (pathname.startsWith('/admin/applications') ? 'bg-softblue-100 text-primary' : 'text-brandText-secondary hover:bg-slate-100')}
-            >
-              <ClipboardList className="h-4 w-4" aria-hidden="true" />
-              <span>Applications</span>
-            </Link>
-
-            {(user?.role==='SUPER_ADMIN'||user?.role==='HR_MANAGER')&&<Link href="/admin/enquiries" aria-current={pathname.startsWith('/admin/enquiries')?'page':undefined} className={"flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold "+(pathname.startsWith('/admin/enquiries')?'bg-softblue-100 text-primary':'text-brandText-secondary hover:bg-slate-100')}>Enquiries</Link>}
-            {user?.role==='SUPER_ADMIN'&&<Link href="/admin/content" aria-current={pathname.startsWith('/admin/content')?'page':undefined} className={"flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold "+(pathname.startsWith('/admin/content')?'bg-softblue-100 text-primary':'text-brandText-secondary hover:bg-slate-100')}>Website Content</Link>}
-          </nav>
         </div>
+        <nav aria-label="Admin navigation" className="hidden xl:flex items-center justify-center gap-0.5 min-w-0 flex-1">{navLinks()}</nav>
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-600 xl:hidden sm:text-sm">{activeLabel}</span>
 
         {/* Right: Administrator Account Menu */}
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2">
           <div className="relative">
             <button
               type="button"
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="flex items-center gap-2.5 p-1.5 pl-2 pr-3 rounded-xl border border-brandBorder hover:border-slate-300 hover:bg-slate-50 transition-colors select-none text-left"
+              onClick={() => {setIsMenuOpen(!isMenuOpen);setMobileNavOpen(false);}}
+              aria-label="Administrator account" aria-expanded={isMenuOpen}
+              className="flex items-center gap-2 p-1 rounded-lg border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-colors select-none text-left"
             >
               <div className="w-8 h-8 rounded-lg bg-navy-900 text-white flex items-center justify-center font-bold text-xs shadow-sm">
                 {user?.name ? user.name.charAt(0).toUpperCase() : 'A'}
               </div>
-              <div className="flex flex-col">
-                <span className="text-xs font-bold text-brandText-primary leading-tight">
+              <div className="hidden sm:flex min-w-0 max-w-[116px] flex-col">
+                <span title={user?.name} className="truncate text-[11px] font-semibold text-brandText-primary leading-tight">
                   {user?.name || 'Administrator'}
                 </span>
                 <span className="text-[10px] text-brandText-secondary font-medium">
-                  {user?.role || 'SUPER_ADMIN'}
+                  {user?.role?.replaceAll('_',' ') || 'Administrator'}
                 </span>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
@@ -236,6 +211,7 @@ export function AdminNavbar() {
         </div>
       </div>
 
+      {mobileNavOpen&&<nav id="admin-mobile-navigation" aria-label="Admin navigation" className="admin-mobile-nav xl:hidden">{navLinks()}</nav>}
       {/* Profile & Security Modal */}
       <Modal
         open={isProfileOpen}

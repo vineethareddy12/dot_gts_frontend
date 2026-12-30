@@ -1,22 +1,34 @@
 'use client';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
-import {ArrowRight} from 'lucide-react';
+import {ArrowUpRight,Users,Briefcase,Inbox,ClipboardCheck,UserCheck,CheckCircle2,FileText,Handshake,Clock3,IdCard} from 'lucide-react';
 import {apiClient} from '@/services/api/apiClient';
-const metrics=[
- ['totalApplicants','Registered applicants','/admin/applicants'],
- ['openJobs','Open vacancies','/admin/jobs?status=published'],
- ['submitted','New applications','/admin/applications?status=SUBMITTED'],
- ['underReview','Under review','/admin/applications?status=UNDER_REVIEW'],
- ['shortlisted','Shortlisted in process','/admin/applications?stage=IN_PROCESS'],
- ['selected','Selected','/admin/applications?stage=SELECTED'],
- ['issuedApplications','Applications with issued offers','/admin/applications?stage=OFFER_ISSUED'],
- ['acceptedOffers','Accepted offers','/admin/applications?stage=OFFER_ACCEPTED'],
- ['onboardingPending','HR approval pending','/admin/applications?stage=ONBOARDING_PENDING'],
- ['employeesOnboarded','Onboarded applicants','/admin/applications?stage=ONBOARDED']
+const groups=[
+ {title:'Recruitment pipeline',subtitle:'Review current vacancies and candidate progress.',items:[
+ {key:'totalApplicants',label:'Registered applicants',href:'/admin/applicants',icon:Users,tone:'bg-blue-50 text-blue-700'},
+ {key:'openJobs',label:'Open vacancies',href:'/admin/jobs?status=published',icon:Briefcase,tone:'bg-indigo-50 text-indigo-700'},
+ {key:'submitted',label:'New applications',href:'/admin/applications?status=SUBMITTED',icon:Inbox,tone:'bg-cyan-50 text-cyan-700'},
+ {key:'underReview',label:'Under review',href:'/admin/applications?status=UNDER_REVIEW',icon:ClipboardCheck,tone:'bg-amber-50 text-amber-700'},
+ {key:'shortlisted',label:'Shortlisted in process',href:'/admin/applications?stage=IN_PROCESS',icon:UserCheck,tone:'bg-blue-50 text-blue-700'}
+ ]},
+ {title:'Hiring outcomes',subtitle:'Track selection, offers and employee onboarding.',items:[
+ {key:'selected',label:'Selected',href:'/admin/applications?stage=SELECTED',icon:CheckCircle2,tone:'bg-emerald-50 text-emerald-700'},
+ {key:'issuedApplications',label:'Applications with issued offers',href:'/admin/applications?stage=OFFER_ISSUED',icon:FileText,tone:'bg-indigo-50 text-indigo-700'},
+ {key:'acceptedOffers',label:'Accepted offers',href:'/admin/applications?stage=OFFER_ACCEPTED',icon:Handshake,tone:'bg-emerald-50 text-emerald-700'},
+ {key:'onboardingPending',label:'HR approval pending',href:'/admin/applications?stage=ONBOARDING_PENDING',icon:Clock3,tone:'bg-amber-50 text-amber-700'},
+ {key:'employeesOnboarded',label:'Onboarded applicants',href:'/admin/applications?stage=ONBOARDED',icon:IdCard,tone:'bg-teal-50 text-teal-700'}
+ ]}
 ];
 export default function RecruitmentOverview({revision}:{revision:number}){
  const [data,setData]=useState<Record<string,number>>(),[error,setError]=useState(false),[loading,setLoading]=useState(true);
  useEffect(()=>{let active=true;setError(false);setLoading(true);apiClient.get<{data:Record<string,number>}>('/admin/applications/overview',{cache:'no-store'}).then(r=>{if(active){setData(r.data);setLoading(false);}},()=>{if(active){setData(undefined);setError(true);setLoading(false);}});return()=>{active=false;};},[revision]);
- return <section className="space-y-3" aria-busy={loading}><h2 className="text-lg font-bold">Recruitment overview</h2><p className="text-sm text-slate-600">Select a count to open its matching records. Each card uses the current database totals.</p>{error&&<p role="alert" className="text-sm text-red-700">Could not load recruitment statistics. Use Refresh to try again.</p>}<div className="grid gap-3 grid-cols-2 lg:grid-cols-5">{metrics.map(([key,label,url])=><Link href={url} className="group min-w-0 rounded-xl border bg-white p-4 hover:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-600" key={key}><p className="text-sm font-medium text-slate-600">{label}</p><p className="mt-2 text-2xl font-bold tabular-nums">{loading?'…':data?.[key]??'—'}</p><span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-800">View records <ArrowRight size={13}/></span></Link>)}</div></section>;
+ return <section className="space-y-4" aria-label="Recruitment overview" aria-busy={loading}>
+ {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">Could not load recruitment statistics. Use Refresh to try again.</p>}
+ {groups.map(group=><section key={group.title} className="space-y-2.5">
+ <div><h2 className="text-[17px] font-bold text-slate-900">{group.title}</h2><p className="text-xs text-slate-500 mt-0.5">{group.subtitle}</p></div>
+ <div className="portal-kpi-grid">{group.items.map(({key,label,href,icon:Icon,tone})=><Link href={href} className="portal-kpi group" key={key}>
+ <div className="flex justify-between items-center gap-2"><span className={'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg '+tone}><Icon size={18} aria-hidden="true"/></span><ArrowUpRight size={15} className="text-slate-400 group-hover:text-blue-700" aria-hidden="true"/></div>
+ <p className="portal-kpi-label">{label}</p><p className="portal-kpi-number">{loading?'…':data?.[key]??'—'}</p><span className="portal-kpi-link">View records</span>
+ </Link>)}</div></section>)}
+ </section>;
 }

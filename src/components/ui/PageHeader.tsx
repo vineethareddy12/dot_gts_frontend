@@ -23,7 +23,7 @@ export function PageHeader({
   className = '',
 }: PageHeaderProps) {
   return (
-    <div className={`flex flex-col gap-4 pb-6 border-b border-brandBorder mb-6 ${className}`}>
+    <div className={`portal-page-header flex flex-col gap-2.5 pb-4 border-b border-brandBorder mb-4 ${className}`}>
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-400">
           {breadcrumbs.map((crumb, idx) => {
@@ -46,9 +46,9 @@ export function PageHeader({
         </nav>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-brandText-primary tracking-tight">
+          <h1 className="text-xl sm:text-[26px] font-bold text-brandText-primary tracking-tight">
             {title}
           </h1>
           {subtitle && (
@@ -59,7 +59,7 @@ export function PageHeader({
         </div>
 
         {actions && (
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {actions}
           </div>
         )}

@@ -14,16 +14,16 @@ export default function AdminPortalLayout({ children }: { children: React.ReactN
       {isLoginPage ? (
         children
       ) : (
-        <div className="min-h-screen bg-slate-50 text-brandText-primary font-sans flex flex-col">
+        <div className="portal-shell min-h-screen bg-[#f3f6fa] text-brandText-primary flex flex-col">
           {/* Top Navigation Bar with active modules */}
           <AdminNavbar />
 
           {/* Main Admin Content */}
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto animate-fade-in">
+          <main className="portal-main flex-1 px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 max-w-[1440px] w-full mx-auto">
             {children}
           </main>
 
-          <footer className="bg-white border-t border-brandBorder py-3.5 px-6 text-center text-xs text-slate-400">
+          <footer className="bg-white border-t border-brandBorder py-2.5 px-4 text-center text-xs text-slate-400">
             GTS Technologies • Admin Portal • All rights reserved
           </footer>
         </div>

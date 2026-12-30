@@ -40,7 +40,7 @@ export function Card({
   return (
     <div
       className={`
-        rounded-2xl transition-all duration-200 overflow-hidden
+        portal-card rounded-2xl transition-all duration-200 overflow-hidden
         ${variantClasses[variant]}
         ${hover ? 'hover:border-primary/50 hover:shadow-card hover:-translate-y-0.5' : ''}
         ${className}
@@ -53,7 +53,7 @@ export function Card({
         </div>
       )}
 
-      <div className={paddingClasses[padding]}>
+      <div className={paddingClasses[padding]+' portal-card-body'} data-padding={padding}>
         {children}
       </div>
 

@@ -234,7 +234,7 @@ export default function EmployeeDirectoryPage() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-4">
       <PageHeader
         title="Employee Directory"
         subtitle="Manage the complete workforce directory, approve staff, and issue digital ID cards."
@@ -243,7 +243,7 @@ export default function EmployeeDirectoryPage() {
           { label: 'Employees' },
         ]}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -264,6 +264,7 @@ export default function EmployeeDirectoryPage() {
 
       {/* Filter and Search Controls */}
       <Card padding="md" className="space-y-4">
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-3"><h2 className="text-sm font-bold">Find employees</h2><span className="text-xs text-slate-500">Filter by department or employment status.</span></div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -322,6 +323,7 @@ export default function EmployeeDirectoryPage() {
         {' '}<button type="button" onClick={loadData} className="underline">Try again</button>
       </p>}
       <Card padding="none" className="overflow-hidden">
+        <div className="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 px-4 py-3"><h2 className="text-sm font-bold">Employee records</h2><span className="text-xs text-slate-500">{loading?'Loading…':pagination.total+' matching employees'}</span></div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs" aria-busy={loading}>
             <thead className="bg-slate-50 border-b border-brandBorder text-slate-500 font-semibold uppercase tracking-wider text-[10px]">

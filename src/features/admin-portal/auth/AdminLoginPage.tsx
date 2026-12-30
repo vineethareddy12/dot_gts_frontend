@@ -46,7 +46,7 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-navy-950 flex items-center justify-center py-16 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+    <div className="min-h-screen bg-navy-950 flex items-center justify-center py-8 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
       {/* Background Ambient Security Lighting */}
       <div className="absolute top-1/4 -left-20 w-96 h-96 bg-primary/20 rounded-full blur-[140px] pointer-events-none" />
       <div className="absolute bottom-1/4 -right-20 w-96 h-96 bg-cyan-accent/15 rounded-full blur-[140px] pointer-events-none" />
@@ -60,7 +60,7 @@ export default function AdminLoginPage() {
         }}
       />
 
-      <div className="max-w-md w-full relative z-10 animate-fade-in space-y-8">
+      <div className="max-w-md w-full relative z-10 animate-fade-in space-y-5">
         {/* Brand Header */}
         <div className="text-center space-y-3">
           <div className="inline-block bg-white p-3 rounded-2xl shadow-xl">
@@ -82,9 +82,9 @@ export default function AdminLoginPage() {
         </div>
 
         {/* Login Form Surface */}
-        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
+        <div className="bg-white border border-white/30 rounded-2xl p-5 sm:p-6 shadow-2xl backdrop-blur-xl">
           {error && (
-            <div className="mb-5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold flex items-center gap-2.5 animate-fade-in">
+            <div className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2.5 animate-fade-in">
               <ShieldAlert className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -92,35 +92,35 @@ export default function AdminLoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              <label htmlFor="admin-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Email Address
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
-                  type="email"
+                  id="admin-email" autoComplete="username" type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@gtsinfo.in"
                   required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-600 text-sm focus:outline-none focus:border-primary transition-colors"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-primary transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              <label htmlFor="admin-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Password
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
-                  type="password"
+                  id="admin-password" autoComplete="current-password" type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
                   required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-600 text-sm focus:outline-none focus:border-primary transition-colors"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-primary transition-colors"
                 />
               </div>
             </div>
@@ -140,8 +140,8 @@ export default function AdminLoginPage() {
           </form>
 
           {/* Quick Guidance */}
-          <div className="mt-6 pt-6 border-t border-slate-800/80 text-center">
-            <p className="text-xs text-slate-400">
+          <div className="mt-5 pt-4 border-t border-slate-200 text-center">
+            <p className="text-xs text-slate-600">
               Not an administrator?{' '}
               <Link href="/" className="font-semibold text-primary hover:underline">
                 Back to main website

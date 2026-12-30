@@ -171,14 +171,14 @@ export default function AdminJobsPage() {
   const count = (name: string) => counts[name.toLowerCase() as keyof JobStatusCounts];
 
   return <div className="space-y-6">
-    <header className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#0b2146] px-6 py-8 text-white shadow-lg sm:px-10 sm:py-10">
+    <header className="relative isolate overflow-hidden rounded-xl bg-[#0b2146] px-5 py-5 text-white shadow-sm sm:px-6 sm:py-6">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,#2356a3,transparent_68%)]" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-24 -z-10 h-72 w-72 rounded-full border border-white/15 shadow-[0_0_0_36px_rgba(255,255,255,0.04),0_0_0_72px_rgba(255,255,255,0.025)]" />
-      <div className="flex flex-wrap items-end justify-between gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-blue-100"><Briefcase size={14} aria-hidden="true" /> Recruitment</p>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Job Postings</h1>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-blue-100">Create a draft, preview what candidates will see, and publish it to your Careers page when it’s ready.</p>
+          <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-blue-100"><Briefcase size={14} aria-hidden="true" /> Recruitment</p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Job Postings</h1>
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-blue-100">Create a draft, preview what candidates will see, and publish it to your Careers page when it’s ready.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/careers" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">Careers page <ArrowUpRight size={15} aria-hidden="true" /></Link>
@@ -189,8 +189,8 @@ export default function AdminJobsPage() {
 
     {mode !== 'edit' && <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Posting status shortcuts">
       {filters.map(({ name, label, icon: Icon, tone }) => <button key={name} type="button" aria-pressed={filter === name}
-        onClick={() => name === 'All' ? clearFilters() : setStatusFilter(name)} className={`rounded-2xl border bg-white p-4 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
-        <span className={`mb-3 inline-flex rounded-lg p-2 ${tone}`}><Icon size={17} aria-hidden="true" /></span>
+        onClick={() => name === 'All' ? clearFilters() : setStatusFilter(name)} className={`rounded-xl border bg-white p-3.5 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
+        <span className={`mb-2 inline-flex rounded-lg p-2 ${tone}`}><Icon size={17} aria-hidden="true" /></span>
         <span className="block text-2xl font-bold tabular-nums text-navy-950">{listState === 'ready' ? count(name) : '—'}</span>
         <span className="mt-0.5 block text-sm font-medium text-slate-600">{label}</span>
       </button>)}

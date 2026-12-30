@@ -141,13 +141,13 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
         </div>
         {statusError&&!confirm&&<p role="alert" className="bg-red-50 p-3 text-sm text-red-800">{statusError}</p>}
         {notice && <p role="status" className="border-b border-green-100 bg-green-50 px-5 py-3 text-sm text-green-900">{notice}</p>}
-        <div className="flex flex-wrap items-center gap-1 border-b border-brandBorder p-3" aria-label="Application detail views">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-brandBorder bg-slate-50/60 p-3" aria-label="Application detail views">
           {(Object.keys(tabLabels) as ReviewTab[]).map((value) =>
             <Button type="button" key={value} size="sm" variant={tab === value ? 'secondary' : 'ghost'} aria-pressed={tab === value}
               onClick={() => setTab(value)}>{tabLabels[value]}</Button>,
           )}
         </div>
-        {tab==='submission'&&<div className="p-5"><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline} offer={detail.offer} onboarding={detail.onboarding}/>{detail.status==='SHORTLISTED'&&!detail.pipeline&&<div className="mt-3 flex flex-wrap gap-2"><Button type="button" loading={saving} onClick={()=>void startPipeline()}>Start interview process</Button><Link className="rounded-lg border px-3 py-2 text-sm font-semibold" href="/admin/jobs">Configure job pipeline</Link></div>}<InterviewManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/><AdminOfferManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/><AdminOnboardingManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/></div>}
+        {tab==='submission'&&<div className="grid items-start gap-4 p-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)]"><div className="min-w-0"><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline} offer={detail.offer} onboarding={detail.onboarding}/>{detail.status==='SHORTLISTED'&&!detail.pipeline&&<div className="mt-3 flex flex-wrap gap-2"><Button type="button" loading={saving} onClick={()=>void startPipeline()}>Start interview process</Button><Link className="rounded-lg border px-3 py-2 text-sm font-semibold" href="/admin/jobs">Configure job pipeline</Link></div>}</div><div className="min-w-0 space-y-3"><InterviewManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/><AdminOfferManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/><AdminOnboardingManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/></div></div>}
         {tab === 'submission' && <div className="grid gap-5 p-5 lg:grid-cols-2">
           <section aria-label="Submitted profile" className="min-w-0 space-y-3">
             <h3 className="font-bold">Submitted profile</h3>

@@ -168,19 +168,19 @@ function ApplicationsWorkspace() {
   }, []);
 
   const filtersActive = Boolean(search.trim() || status || stage || job);
-  return <div className="space-y-6">
+  return <div className="space-y-4">
     <PageHeader title="Applications" subtitle="Review applications as submitted and record hiring decisions."
       breadcrumbs={[{ label: 'Admin', href: '/admin/dashboard' }, { label: 'Applications' }]}
       actions={<Button type="button" variant="outline" size="sm" loading={pending} onClick={refresh}
         leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}>Refresh</Button>} />
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Card padding="none" className="overflow-hidden">
         <section aria-label="Applicant submissions">
-          <div className="border-b border-brandBorder px-5 py-4">
-            <h2 ref={listHeading} tabIndex={-1} className="text-lg font-bold outline-none">Submitted applications</h2>
-            <p className="mt-1 text-sm text-slate-600">Review a candidate’s submission, then move it through the review stages.</p>
+          <div className="border-b border-brandBorder px-4 py-3 flex flex-wrap items-center justify-between gap-2"><div>
+            <h2 ref={listHeading} tabIndex={-1} className="text-base font-bold outline-none">Submitted applications</h2>
+            <p className="mt-1 text-sm text-slate-600">Review a candidate’s submission, then move it through the review stages.</p></div><span className="text-xs font-semibold rounded-full bg-blue-50 text-blue-800 px-3 py-1">{pending?'Loading…':pagination.total+' matching applications'}</span>
           </div>
-          <div className="grid gap-3 border-b border-brandBorder p-5 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 border-b border-brandBorder bg-slate-50/50 p-4 md:grid-cols-2 xl:grid-cols-4">
             <label className="space-y-1 text-sm font-semibold">
               <span>Search</span>
               <span className="relative block">

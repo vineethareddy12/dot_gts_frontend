@@ -87,10 +87,10 @@ export default function AdminDashboardPage() {
   ];
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-5">
       {/* Top Page Header */}
       <PageHeader
-        title="Dashboard"
+        title="Recruitment Dashboard"
         subtitle="Recruitment performance, active work and audit activity."
         breadcrumbs={[
           { label: 'Admin' },
@@ -111,8 +111,8 @@ export default function AdminDashboardPage() {
 
       <RecruitmentOverview revision={revision}/>
       {/* Interactive KPI Cards Grid */}
-      <div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
+      <section className="space-y-2.5"><div><h2 className="text-[17px] font-bold text-slate-900">System activity</h2><p className="mt-0.5 text-xs text-slate-500">Audit records and recent administrator sign-ins.</p></div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {kpiCards.map((kpi) => {
             const Icon = kpi.icon;
             return (
@@ -154,7 +154,7 @@ export default function AdminDashboardPage() {
             );
           })}
         </div>
-      </div>
+      </section>
 
       {/* Recent Activity Table */}
       <div className="space-y-3">
@@ -180,7 +180,7 @@ export default function AdminDashboardPage() {
             </div>
           ) : (
             activities.map((act) => (
-              <div key={act.id} className="p-4 sm:p-5 flex items-start gap-4 hover:bg-slate-50/80 transition-colors">
+              <div key={act.id} className="p-3 sm:p-4 flex items-start gap-3 hover:bg-slate-50/80 transition-colors">
                 <div className="w-8 h-8 rounded-full bg-softblue-100 text-primary flex items-center justify-center shrink-0 mt-0.5 font-bold text-xs">
                   {act.actorName ? act.actorName.charAt(0).toUpperCase() : 'A'}
                 </div>

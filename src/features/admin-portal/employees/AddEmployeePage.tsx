@@ -77,7 +77,7 @@ export default function AddEmployeePage() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
+    <div className="space-y-4 max-w-5xl mx-auto">
       <PageHeader
         title="Onboard New Employee"
         subtitle="Register a new employee into the workforce directory."
@@ -96,9 +96,9 @@ export default function AddEmployeePage() {
       />
 
       <Card padding="lg">
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5"><div className="portal-section-heading"><span className="portal-section-icon"><Camera size={19}/></span><div><h2>Employee onboarding details</h2><p>Complete the required personal and employment details for the workforce record.</p></div></div><div className="grid items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
           {/* Photo Upload Section */}
-          <div className="text-center pb-4 border-b border-brandBorder">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
             <label className="block text-xs font-bold text-brandText-primary mb-3">
               Employee Pass Photograph *
             </label>
@@ -131,7 +131,7 @@ export default function AddEmployeePage() {
           </div>
 
           {/* Form Input Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
             <Input
               label="Full Legal Name *"
               value={formData.fullName}
@@ -211,7 +211,8 @@ export default function AddEmployeePage() {
             />
           </div>
 
-          <div className="pt-4 border-t border-brandBorder flex items-center justify-end gap-3">
+          </div>
+          <div className="pt-4 border-t border-brandBorder flex flex-wrap items-center justify-end gap-3">
             <Link href="/admin/employees">
               <Button type="button" variant="outline" size="sm">
                 Cancel
