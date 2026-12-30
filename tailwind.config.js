@@ -52,7 +52,7 @@ export default {
       fontFamily: {
         sans: ['var(--font-poppins)', 'Poppins', 'system-ui', '-apple-system', 'sans-serif'],
         heading: ['var(--font-poppins)', 'Poppins', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Menlo', 'monospace'],
+        mono: ['var(--font-poppins)', 'Poppins', 'sans-serif'],
       },
       boxShadow: {
         subtle: '0 2px 12px -2px rgba(7, 27, 54, 0.05)',

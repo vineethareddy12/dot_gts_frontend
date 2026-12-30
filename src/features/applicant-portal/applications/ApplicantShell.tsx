@@ -21,7 +21,7 @@ export default function ApplicantShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const active = navigation.find(({path}) => path ? pathname === APPLICANT_HOME + path || pathname.startsWith(APPLICANT_HOME + path + '/') : pathname === APPLICANT_HOME);
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
+    <div className="candidate-workspace min-h-screen bg-slate-50 text-slate-900 lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col bg-[#0b203b] text-white">
         <div className="px-6 py-7"><Link href={APPLICANT_HOME} className="flex items-center gap-3" prefetch={false}><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-xl font-bold text-[#0b203b]">G</span><span><span className="block font-bold tracking-wide">GTSInfo</span><span className="block text-xs text-slate-300">Applicant portal</span></span></Link></div>
         <div className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Workspace</div>

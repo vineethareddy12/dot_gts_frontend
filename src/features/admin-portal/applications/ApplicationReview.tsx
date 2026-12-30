@@ -150,7 +150,7 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
         {tab==='submission'&&<div className="grid items-start gap-4 p-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)]"><div className="min-w-0"><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline} offer={detail.offer} onboarding={detail.onboarding}/>{detail.status==='SHORTLISTED'&&!detail.pipeline&&<div className="mt-3 flex flex-wrap gap-2"><Button type="button" loading={saving} onClick={()=>void startPipeline()}>Start interview process</Button><Link className="rounded-lg border px-3 py-2 text-sm font-semibold" href="/admin/jobs">Configure job pipeline</Link></div>}</div><div className="min-w-0 space-y-3"><InterviewManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/><AdminOfferManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/><AdminOnboardingManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/></div></div>}
         {tab === 'submission' && <div className="grid gap-5 p-5 lg:grid-cols-2">
           <section aria-label="Submitted profile" className="min-w-0 space-y-3">
-            <h3 className="font-bold">Submitted profile</h3>
+            <h3 className="text-sm font-bold">Submitted profile</h3>
             <p className="text-xs text-slate-600">This is a snapshot of the details the applicant submitted.</p>{detail.requirements&&<p className="rounded-lg bg-blue-50 p-3 text-xs text-slate-700">Required at submission: Name, email, phone, résumé{detail.requirements.profileFields.length>0?"; "+detail.requirements.profileFields.map(key=>profileRequirementLabels[key]).join(", "):""}{detail.requirements.documentKinds.length>0?"; "+detail.requirements.documentKinds.map(kind=>kind==="CERTIFICATE"?"Any certificate":documentLabels[kind]).join(", "):""}.</p>}
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               {[
@@ -172,7 +172,7 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
               : <p className="text-sm text-slate-600">No skills provided.</p>}
           </section>
           <section aria-label="Submitted documents" className="min-w-0 space-y-3">
-            <h3 className="font-bold">Submitted documents</h3>
+            <h3 className="text-sm font-bold">Submitted documents</h3>
             <p className="flex items-center gap-2 text-xs text-slate-600"><LockKeyhole aria-hidden="true" className="h-4 w-4" /> Private to authorized reviewers.</p>
             {downloadError && <p role="alert" className="text-sm text-red-700">{downloadError}</p>}
             {detail.documents.length ? <ul className="space-y-2">

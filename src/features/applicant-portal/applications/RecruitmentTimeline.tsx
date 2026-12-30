@@ -21,7 +21,7 @@ export function RecruitmentTimeline({status,pipeline,offer,onboarding}:{status:A
     <span className="font-medium">{label}</span><span className="text-xs text-slate-600">· {description}</span></li>;
 
   return <section aria-label="Recruitment timeline" className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-slate-900">Recruitment timeline</h3>{pipeline&&<span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">Pipeline v{pipeline.version}</span>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold text-slate-900">Recruitment timeline</h3>{pipeline&&<span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">Pipeline v{pipeline.version}</span>}</div>
     <ol className="space-y-2 text-sm">
       <li className="flex items-center gap-2"><span className="rounded-full bg-emerald-100 px-2 py-1 text-emerald-800">✓</span> Application submitted</li>
       <li className="flex items-center gap-2"><span className={status!=='SUBMITTED'?'rounded-full bg-emerald-100 px-2 py-1 text-emerald-800':'rounded-full bg-slate-100 px-2 py-1 text-slate-600'}>{status==='SUBMITTED'?'○':'✓'}</span> Application review{status==='UNDER_REVIEW'?' — Under review':''}</li>
@@ -37,4 +37,4 @@ export function RecruitmentTimeline({status,pipeline,offer,onboarding}:{status:A
     </ol>
   </section>
 }
-export function RecruitmentEvents({events=[]}:{events?:RecruitmentEvent[]}){return <section className="space-y-2"><h3 className="font-semibold">Recruitment updates</h3>{events.length?events.map(e=><div key={e.id} className="rounded-lg border bg-white p-3 text-sm"><p className="break-words">{e.message}</p><p className="mt-1 text-xs text-slate-500">{new Date(e.createdAt).toLocaleString('en-IN')}</p></div>):<p className="text-sm text-slate-500">No interview updates yet.</p>}</section>}
+export function RecruitmentEvents({events=[]}:{events?:RecruitmentEvent[]}){return <section className="space-y-2"><h3 className="text-sm font-semibold">Recruitment updates</h3>{events.length?events.map(e=><div key={e.id} className="rounded-lg border bg-white p-3 text-sm"><p className="break-words">{e.message}</p><p className="mt-1 text-xs text-slate-500">{new Date(e.createdAt).toLocaleString('en-IN')}</p></div>):<p className="text-sm text-slate-500">No interview updates yet.</p>}</section>}

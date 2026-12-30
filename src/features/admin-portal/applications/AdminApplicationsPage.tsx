@@ -211,7 +211,7 @@ function ApplicationsWorkspace() {
           {!loaded && pending && <p role="status" className="p-8 text-center text-sm text-slate-600">Loading applications…</p>}
           {loaded && !rows.length && !failed && !pending && <div className="flex flex-col items-center gap-2 px-5 py-9 text-center">
             <ClipboardList aria-hidden="true" className="h-7 w-7 text-slate-500" />
-            <h3 className="font-bold">{filtersActive ? 'No matching applications' : 'No applications yet'}</h3>
+            <h3 className="text-sm font-bold">{filtersActive ? 'No matching applications' : 'No applications yet'}</h3>
             <p className="text-sm text-slate-600">{filtersActive ? 'Try another search or clear your filters.' : 'New candidate submissions will appear here.'}</p>
           </div>}
           {rows.length > 0 && <div className="overflow-x-auto" aria-busy={pending}>
