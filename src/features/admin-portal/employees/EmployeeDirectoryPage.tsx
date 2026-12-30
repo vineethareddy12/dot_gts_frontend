@@ -1,4 +1,5 @@
 'use client';
+import {useLiveRefresh} from '@/lib/liveData';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -117,6 +118,7 @@ export default function EmployeeDirectoryPage() {
     return () => { active = false; window.clearTimeout(timer); };
   }, [search, selectedDept, selectedStatus, page, revision]);
 
+  useLiveRefresh(async signal=>{const r=await adminEmployeeService.getEmployees({search,department:selectedDept,status:selectedStatus,page,pageSize:10});if(signal.aborted)return;if(page>Math.max(1,r.pagination.totalPages)){setPage(Math.max(1,r.pagination.totalPages));return;}setEmployees(r.employees);setPagination(r.pagination);setLoaded(true);setRefreshError(false);},{enabled:!loading&&!idModalTarget&&!deleteTarget&&!rejectTarget&&!resequenceOpen&&!cardPreviewTarget&&!Object.keys(actionLoading).length,key:JSON.stringify([search,selectedDept,selectedStatus,page,revision])});
   // Open ID Modal for Approval or Code Edit
   const handleOpenIdModal = (emp: Employee) => {
     setIdModalTarget(emp);

@@ -1,4 +1,5 @@
 'use client';
+import {useLiveRefresh} from '@/lib/liveData';
 import { offerStateLabel } from '@/features/applicant-portal/applications/OfferSummary';
 import { onboardingLabel } from '@/features/applicant-portal/applications/OnboardingSummary';
 
@@ -159,6 +160,7 @@ function ApplicationsWorkspace() {
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [search, status, stage, jobId, page, revision]);
 
+  useLiveRefresh(async signal=>{const r=await adminApplications.list({search,status,stage,jobId,page},signal);if(signal.aborted)return;if(page>Math.max(1,r.pagination.totalPages)){setPage(Math.max(1,r.pagination.totalPages));return;}setRows(r.data);setPagination(r.pagination);setLoaded(true);setFailed(false);},{enabled:!pending&&!bulk.length,key:JSON.stringify([search,status,stage,jobId,page,revision])});
   const syncStatus = useCallback(({ id, status, updatedAt, interviewStage, interviewPosition, interviewState, recruitmentOutcome, offerState, onboardingState }: ApplicationDetail) => {
     refresh();
     setRows((rows) => rows.map((row) => row.id === id ? { ...row, status, updatedAt, interviewStage, interviewPosition, interviewState, recruitmentOutcome, offerState, onboardingState } : row));

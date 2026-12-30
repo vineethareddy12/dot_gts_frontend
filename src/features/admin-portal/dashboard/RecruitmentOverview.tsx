@@ -1,4 +1,5 @@
 'use client';
+import {useLiveRefresh} from '@/lib/liveData';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {ArrowUpRight,Users,Briefcase,Inbox,ClipboardCheck,UserCheck,CheckCircle2,FileText,Handshake,Clock3,IdCard} from 'lucide-react';
@@ -22,6 +23,7 @@ const groups=[
 export default function RecruitmentOverview({revision}:{revision:number}){
  const [data,setData]=useState<Record<string,number>>(),[error,setError]=useState(false),[loading,setLoading]=useState(true);
  useEffect(()=>{let active=true;setError(false);setLoading(true);apiClient.get<{data:Record<string,number>}>('/admin/applications/overview',{cache:'no-store'}).then(r=>{if(active){setData(r.data);setLoading(false);}},()=>{if(active){setData(undefined);setError(true);setLoading(false);}});return()=>{active=false;};},[revision]);
+ useLiveRefresh(async signal=>{const r=await apiClient.get<{data:Record<string,number>}>('/admin/applications/overview',{cache:'no-store',signal});if(!signal.aborted){setData(r.data);setError(false);}},{enabled:!loading,key:String(revision)});
  return <section className="space-y-4" aria-label="Recruitment overview" aria-busy={loading}>
  {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">Could not load recruitment statistics. Use Refresh to try again.</p>}
  {groups.map(group=><section key={group.title} className="space-y-2.5">

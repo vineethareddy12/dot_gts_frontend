@@ -1,4 +1,5 @@
 'use client';
+import {useLiveRefresh} from '@/lib/liveData';
 
 import { useEffect, useState } from 'react';
 import {
@@ -25,6 +26,7 @@ export function usePublicJobs(options: PublicJobListOptions = {}) {
 
   const current = state?.key === key ? state : undefined;
   const status = !current ? 'loading' : current.result ? 'ready' : 'error';
+  useLiveRefresh(async signal=>{const result=await listPublicJobs(query,signal);if(!signal.aborted)setState({key,result});},{enabled:!!current,key});
   return {
     jobs: current?.result?.jobs ?? [],
     pagination: current?.result?.pagination,
@@ -44,5 +46,6 @@ export function usePublicJobFacets() {
     );
     return () => controller.abort();
   }, []);
+  useLiveRefresh(async signal=>{const result=await getPublicJobFacets(signal);if(!signal.aborted)setFacets(result);},{intervalMs:30000});
   return facets;
 }

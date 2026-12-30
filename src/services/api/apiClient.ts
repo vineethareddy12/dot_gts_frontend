@@ -1,3 +1,4 @@
+import {notifyDataChanged} from '@/lib/liveData';
 /**
  * Centralized API Client for GTSInfo Platform
  * All services (Auth, Employees, Jobs, ID Cards, etc.) use this client exclusively.
@@ -78,6 +79,8 @@ async function request<T>(
 
       throw new ApiError(errorMessage, response.status, errorDetails);
     }
+
+    if (options.method && options.method !== 'GET' && !endpoint.includes('/auth/')) notifyDataChanged();
 
     // Check if response is empty (204 No Content)
     if (response.status === 204) {

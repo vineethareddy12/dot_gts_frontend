@@ -1,4 +1,5 @@
 'use client';
+import {useLiveRefresh} from '@/lib/liveData';
 import {PrivateDocumentPreview} from '@/components/documents/PrivateDocumentPreview';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -20,7 +21,7 @@ import { RecruitmentTimeline, interviewLabel } from './RecruitmentTimeline';
 import ApplicantPasswordForm from '../auth/ApplicantPasswordForm';
 import { isApplicantPhone } from '../auth/applicantAuth.shared';
 import { APPLICANT_HOME, applyPath, applicantAuthLink } from './apply-path';
-import type { PublicJob } from '../../public-website/jobs/services/publicJobs.service';
+import { getPublicJob,type PublicJob } from '../../public-website/jobs/services/publicJobs.service';
 import { usePublicJobs } from '../../public-website/jobs/services/usePublicJobs';
 
 const primary = 'inline-flex items-center justify-center rounded-lg bg-[#174c82] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#103d6b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50';
@@ -32,7 +33,7 @@ const authLink = (next?: string) => <Link href={applicantAuthLink('/login', next
 const formatDate = (date: string) => new Date(date).toLocaleDateString('en-IN');
 const statusLabel = {SUBMITTED:'Submitted', UNDER_REVIEW:'Under Review', SHORTLISTED:'Shortlisted', REJECTED:'Rejected'} as const;
 
-function useResource<T>(load: (s: AbortSignal) => Promise<T>) {
+function useResource<T>(load: (s: AbortSignal) => Promise<T>, live=true) {
   const [value, setValue] = useState<T>();
   const [error, setError] = useState('');
   const [pending, setPending] = useState(true);
@@ -48,7 +49,8 @@ function useResource<T>(load: (s: AbortSignal) => Promise<T>) {
     }).finally(() => { if (!controller.signal.aborted) setPending(false); });
     return () => controller.abort();
   }, [load, version]);
-  return { value, error, pending, refresh: () => setVersion(v => v+1), replace: (next:T) => {setValue(next);setError('');} };
+  useLiveRefresh(async signal=>{try{const next=await load(signal);if(!signal.aborted){setValue(next);setError('');}}catch(e){if(!signal.aborted&&e instanceof ApplicantWorkspaceError&&e.status===401){setValue(undefined);setError(actionError(e,'Your session ended. Sign in to continue.'));}throw e;}}, {enabled:live&&!pending,key:load,pauseOnInput:true});
+  return { value, error, pending, refresh: () => setVersion(v => v+1), replace: (next:T) => {setValue(next);setError('');setVersion(v=>v+1);} };
 }
 
 function Alert({message,good=false}: {message:string; good?:boolean}) {
@@ -80,7 +82,7 @@ export function ApplicantOverview({fullName}:{fullName:string}) {
   const documents=useResource(useCallback((signal:AbortSignal)=>api.documents(1,signal),[]));
   const applications=useResource(useCallback((signal:AbortSignal)=>api.applications(1,signal),[]));
   const jobs=usePublicJobs({page:1,pageSize:10});
-  const offers=useResource(useCallback(()=>api.myOffers(1),[]));
+  const offers=useResource(useCallback((signal:AbortSignal)=>api.myOffers(1,signal),[]));
   const p=profile.value?.data;
   const items=p?[
     {label:'Personal details', done:Boolean(p.fullName.trim() && p.email), optional:false},
@@ -98,7 +100,7 @@ export function ApplicantOverview({fullName}:{fullName:string}) {
   ];
   return <div className="space-y-6">
     <section className="overflow-hidden rounded-2xl bg-[#0b203b] px-6 py-7 text-white sm:flex sm:items-center sm:justify-between sm:gap-4 sm:px-8">
-      <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-widest text-blue-200">Your career workspace</p><h1 className="mt-2 break-words text-2xl font-bold sm:text-3xl">Welcome, {fullName}</h1><p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300">Manage your profile, discover opportunities and track every application in one place.</p></div>
+      <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-widest text-blue-200">Your career workspace</p><h1 className="mt-2 break-words text-2xl font-bold sm:text-3xl">Welcome, {p?.fullName??fullName}</h1><p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300">Manage your profile, discover opportunities and track every application in one place.</p></div>
       <Link href={APPLICANT_HOME+'/jobs'} className="mt-5 inline-flex shrink-0 items-center gap-2 rounded-lg bg-white px-4 py-3 text-sm font-semibold text-[#0b203b] sm:mt-0">Explore jobs <ArrowRight size={16}/></Link>
     </section>
     {(documents.error||offers.error)&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">Could not refresh all dashboard counts. <button className="underline" onClick={()=>{documents.refresh();offers.refresh();}}>Retry</button></p>}
@@ -145,6 +147,8 @@ function ProfileEditor({saved,onSave,onCancel,requiredForJob=[]}: {saved:Profile
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
+  const [dirty,setDirty]=useState(false);
+  useEffect(()=>{if(dirty||busy)return;setName(original.fullName);setPhone(original.phone??'');setEducation(original.education??'');setSkills(original.skills.join(', '));setExperience(original.experienceYears?.toString()??'');setLocation(original.location??'');setCollege(original.college??'');setGraduationYear(original.graduationYear?.toString()??'');setEmployer(original.employer??'');setLinkedinUrl(original.linkedinUrl??'');setGithubUrl(original.githubUrl??'');setPortfolioUrl(original.portfolioUrl??'');setNoticePeriod(original.noticePeriodDays?.toString()??'');setSalary(original.expectedSalaryAnnual?.toString()??'');setHistory(original.employmentHistory??[]);},[original,dirty,busy]);
   async function save(e:FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -173,11 +177,11 @@ function ProfileEditor({saved,onSave,onCancel,requiredForJob=[]}: {saved:Profile
     setBusy(true);
     try {
       const reply = await api.saveProfile({fullName:name.trim(),phone:telephone,education:education.trim() || null,skills:skillList,experienceYears:years,location:location.trim() || null,college:college.trim()||null,graduationYear:graduation,employer:employer.trim()||null,linkedinUrl:linkedinUrl.trim()||null,githubUrl:githubUrl.trim()||null,portfolioUrl:portfolioUrl.trim()||null,noticePeriodDays,expectedSalaryAnnual,employmentHistory:history});
-      setPhone(reply.data.phone ?? ''); setNotice('Profile saved.'); onSave(reply);
+      setPhone(reply.data.phone ?? '');setDirty(false); setNotice('Profile saved.'); onSave(reply);
     } catch(e) { setError(actionError(e,'Check the profile fields and try again.')); }
     finally { setBusy(false); }
   }
-  return <form className={card+' space-y-5'} onSubmit={save} aria-busy={busy}>
+  return <form className={card+' space-y-5'} onSubmit={save} onChange={()=>setDirty(true)} data-live-dirty={dirty?'true':undefined} aria-busy={busy}>
     <div className="flex items-start gap-3"><span className="rounded-lg bg-blue-50 p-2.5 text-blue-800"><UserRound size={22}/></span><div><h2 className="text-lg font-bold">Personal Details</h2><p className="mt-1 text-xs leading-relaxed text-slate-500">Maintain your contact details for future applications.</p></div></div>
     <Alert message={error}/><Alert message={notice} good/>
     <div className="grid gap-4 sm:grid-cols-2">
@@ -206,7 +210,7 @@ function ProfileEditor({saved,onSave,onCancel,requiredForJob=[]}: {saved:Profile
         <label className="text-sm font-semibold">Expected annual salary (INR) {roleMarker('expectedSalaryAnnual')}<input className={field} type="number" min={1} max={100000000} step={1} placeholder="e.g. 600000" value={salary} onChange={e=>setSalary(e.target.value)}/><span className="block text-xs font-normal text-slate-500 mt-1">Optional CTC expectation in rupees per year.</span></label>
       </div>
     </section>
-    <EmploymentHistoryEditor entries={history} onChange={setHistory} required={Number(experience)>0}/>
+    <EmploymentHistoryEditor entries={history} onChange={v=>{setDirty(true);setHistory(v);}} required={Number(experience)>0}/>
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4"><p className="text-xs text-slate-500">* Required fields</p><div className="flex flex-wrap gap-2">{onCancel&&<button type="button" className={secondary} disabled={busy} onClick={onCancel}>Cancel</button>}<button className={primary} disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div></div>
   </form>;
 }
@@ -336,7 +340,8 @@ function ProfileSnapshot({profile}:{profile:Profile}) {
   </dl><EmploymentHistorySummary entries={profile.employmentHistory} /></>;
 }
 
-export function ApplyView({job}: {job:PublicJob}) {
+export function ApplyView({job:initialJob}: {job:PublicJob}) {
+  const [job,setJob]=useState(initialJob);const [roleClosed,setRoleClosed]=useState(false);
   const requirements={...(job.applicationRequirements??noAdditionalRequirements()),profileFields:mandatoryProfileFields};
   const [page,setPage]=useState(1);
   const docs=useResource(useCallback((signal:AbortSignal)=>api.documents(page,signal),[page]));
@@ -351,6 +356,7 @@ export function ApplyView({job}: {job:PublicJob}) {
   const [error,setError]=useState('');
   const [success,setSuccess]=useState('');
   const [blocked,setBlocked]=useState(false);
+  useLiveRefresh(async signal=>{const fresh=await getPublicJob(initialJob.id,signal);if(signal.aborted)return;setRoleClosed(!fresh);if(fresh)setJob(fresh);},{enabled:!success&&!busy&&!editingProfile,key:initialJob.id,pauseOnInput:true});
   const p=profile.value?.data;
   const missingProfile=p?[...(!p.fullName.trim()?['Full name']:[]),...(!p.email?['Email address']:[]),...(!isApplicantPhone(p.phone)?['Phone number']:[]),...requirements.profileFields.filter(key=>!requiredValuePresent(p[key])).map(key=>profileRequirementLabels[key]),...(!historyComplete(p.experienceYears,p.employmentHistory)?['Employment history']:[])]:[];
   const profileReady=Boolean(p&&!missingProfile.length&&!profile.error&&!profile.pending);
@@ -359,7 +365,7 @@ export function ApplyView({job}: {job:PublicJob}) {
   function go(next:number){setError('');setAck(false);setEditingProfile(false);setProfileNotice('');setStep(next);}
   async function submit(e:FormEvent) {
     e.preventDefault();
-    if (busy||step!==3||!resume||!profileReady||!docsReady||!ack||success||blocked) return;
+    if (busy||step!==3||!resume||!profileReady||!docsReady||!ack||success||blocked||roleClosed) return;
     setError('');setBusy(true);
     try {
       const reply=await api.submit(job.id,resume.id,supporting.map(doc=>doc.id));
@@ -376,6 +382,7 @@ export function ApplyView({job}: {job:PublicJob}) {
   if(success) return <>{title('Application submitted',job.title)}<section className={card+' space-y-4'}><CheckCircle2 className="text-emerald-600" size={42}/><p role="status">Your reference number is <strong className="break-all">{success}</strong>.</p><Link href={APPLICANT_HOME+'/applications'} className={primary}>Go to My Applications</Link></section></>;
   return <><Link href={APPLICANT_HOME+'/jobs'} className={link+' mb-4 inline-block text-sm'}>← Back to Find Jobs</Link>{title('Apply for '+job.title,job.department+' · '+job.location+' · '+job.workMode)}
     <ol aria-label="Application progress" className="mb-5 grid gap-2 sm:grid-cols-4">{['Review job','Applicant profile','Documents','Review & submit'].map((label,index)=><li key={label} aria-current={step===index?'step':undefined} className={`flex items-center gap-2 rounded-lg border px-3 py-3 text-sm font-semibold ${step===index?'border-blue-400 bg-blue-50 text-blue-900':'border-slate-200 bg-white text-slate-600'}`}><span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs ${index<step?'bg-emerald-100 text-emerald-700':index===step?'bg-blue-800 text-white':'bg-slate-100 text-slate-600'}`}>{index<step?'✓':index+1}</span>{label}</li>)}</ol>
+    {roleClosed&&<Alert message="This role is no longer accepting applications. You can still review your saved details."/>}
     <div className={card+' space-y-5'}><Alert message={error}/>
       {step===0&&<>
         <h2 className="text-lg font-bold">Job overview</h2>
@@ -414,7 +421,7 @@ export function ApplyView({job}: {job:PublicJob}) {
         <section className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm"><h3 className="text-sm font-semibold">Attached files</h3><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><p className="break-all">Résumé: {resume?.fileName}</p>{resume&&<SavedDocumentPreview doc={resume}/>}</div><ul className="mt-2 space-y-2">{supporting.map(doc=><li key={doc.id} className="flex flex-wrap items-center justify-between gap-2"><span className="break-all">{documentLabels[doc.kind]}: {doc.fileName}</span><SavedDocumentPreview doc={doc}/></li>)}</ul></section>
         <p className="rounded-xl bg-blue-50 p-4 text-sm leading-relaxed">Your profile and selected documents are used to assess this application. Authorized recruitment staff may access this submission. Later profile or document changes will not alter your submitted record.</p>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)} className="mt-1"/> I acknowledge how my information and documents will be used for recruitment.</label>
-        <div className="flex flex-wrap gap-3"><button type="button" className={secondary} disabled={busy} onClick={()=>go(2)}>Back to documents</button><button className={primary} disabled={busy||blocked||!ack||!profileReady||!docsReady}>{busy?'Submitting…':'Submit application'}</button></div>
+        <div className="flex flex-wrap gap-3"><button type="button" className={secondary} disabled={busy} onClick={()=>go(2)}>Back to documents</button><button className={primary} disabled={busy||blocked||roleClosed||!ack||!profileReady||!docsReady}>{busy?'Submitting…':'Submit application'}</button></div>
       </form>}
       <p className="text-sm"><Link href={APPLICANT_HOME+'/applications'} className={link}>My Applications</Link> · <Link className={link} href={APPLICANT_HOME+'/documents'}>My Documents</Link></p>
     </div>
@@ -438,6 +445,7 @@ export function ApplicationsView(){
       .finally(()=>{if(!controller.signal.aborted)setDetailBusy(false);});
     return ()=>controller.abort();
   },[selected]);
+  useLiveRefresh(async signal=>{if(!selected)return;const r=await api.application(selected,signal);if(!signal.aborted){setDetail(r.data);setDetailError('');}}, {enabled:Boolean(selected)&&!detailBusy,key:selected,pauseOnInput:true});
   return <>{title('My Applications','See your references and where your applications stand.')}
     <div className={card+' space-y-4'}><Alert message={data.error}/>
       {data.pending&&!data.value&&<p role="status">Loading applications…</p>}
@@ -446,7 +454,7 @@ export function ApplicationsView(){
       <PageNav page={page} change={next=>{setSelected('');setPage(next);}} busy={data.pending||Boolean(data.error)} pagination={data.value?.pagination}/>
       {selected&&<section className="space-y-2 rounded-xl bg-softblue-50 p-4 text-sm" aria-busy={detailBusy}>
         {detailBusy&&<p role="status">Loading application details…</p>}<Alert message={detailError}/>
-        {detail&&<><h2 className="text-sm font-semibold">{detail.jobTitle} · {detail.reference}</h2><div className="flex flex-wrap items-center gap-2"><StatusBadge status={detail.status}/><span className="text-xs text-slate-500">Last updated {formatDate(detail.updatedAt)}</span></div><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline} offer={detail.offer} onboarding={detail.onboarding}/><ApplicantInterviewActions key={detail.id} detail={detail} onChange={setDetail}/><ApplicantOfferManagement key={detail.id} detail={detail} onChange={next=>{setDetail(next);data.refresh();}}/><ApplicantOnboardingManagement key={detail.id+String(detail.onboarding?.id??"none")} detail={detail} onChange={next=>{setDetail(next);data.refresh();}}/><PagedRecruitmentUpdates key={detail.recruitmentEvents?.[0]?.id??detail.id} detail={detail}/>
+        {detail&&<><h2 className="text-sm font-semibold">{detail.jobTitle} · {detail.reference}</h2><div className="flex flex-wrap items-center gap-2"><StatusBadge status={detail.status}/><span className="text-xs text-slate-500">Last updated {formatDate(detail.updatedAt)}</span></div><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline} offer={detail.offer} onboarding={detail.onboarding}/><ApplicantInterviewActions key={detail.id} detail={detail} onChange={setDetail}/><ApplicantOfferManagement key={detail.id} detail={detail} onChange={next=>{setDetail(next);data.refresh();}}/><ApplicantOnboardingManagement key={detail.id+String(detail.onboarding?.id??"none")} detail={detail} onChange={next=>{setDetail(next);data.refresh();}}/><PagedRecruitmentUpdates key={detail.id} detail={detail}/>
           {detail.profile&&<><h3 className="text-sm font-semibold">Submitted profile</h3><ProfileSnapshot profile={detail.profile}/></>}
           <section aria-label="Submitted documents" className="space-y-2"><h3 className="text-sm font-semibold">Submitted documents</h3><ul className="space-y-2">{detail.documents.map(doc=><li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3"><div className="min-w-0"><p className="break-all font-semibold">{doc.fileName}</p><span className="text-xs text-slate-500">{documentLabels[doc.kind]}</span></div><div className="flex flex-wrap gap-2 items-center"><SavedDocumentPreview doc={doc}/><a className={link} href={api.download(doc.id)}>Download</a></div></li>)}</ul></section></>}
       </section>}

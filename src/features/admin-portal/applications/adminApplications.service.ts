@@ -96,15 +96,15 @@ export const adminApplications = {
  inviteOnboarding:(id:string,input:{department:string;designation:string;location:string;employmentType:'Full-Time'|'Part-Time'|'Contract'|'Intern';reportingManager:string})=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/onboarding/invite',input),
  cancelOnboarding:(id:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/onboarding/cancel',{}),
 
- offers:(id:string,page:number)=>apiClient.get<ApplicationsPage<OfferRecord>>(path(id)+'/offers?'+pageQuery(page)),
+ offers:(id:string,page:number,signal?:AbortSignal)=>apiClient.get<ApplicationsPage<OfferRecord>>(path(id)+'/offers?'+pageQuery(page),reads(signal)),
  createOffer:(id:string,input:{requestId:string;designation:string;joiningDate:string;respondBy:string;annualCtc:number|null;fileName:string;contentBase64:string;revisionReason?:string})=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers',input),
  generateOffer:(id:string,input:{requestId:string;designation:string;joiningDate:string;respondBy:string;revisionReason?:string;terms:{department:string;employmentType:string;compensationBasis:string;compensationAmount:number;location:string;workMode:string;probation:string;terms:string;signatoryName:string;signatoryDesignation:string;applicantAddress:string}})=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/generate',input),
  releaseOffer:(id:string,offerId:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/'+encodeURIComponent(offerId)+'/release',{}),
  withdrawOffer:(id:string,offerId:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/'+encodeURIComponent(offerId)+'/withdraw',{}),
  downloadOffer:(id:string,offerId:string,signal?:AbortSignal)=>apiClient.getBlob(path(id)+'/offers/'+encodeURIComponent(offerId)+'/download',reads(signal)),
 
- recruitmentEvents:(id:string,page:number)=>apiClient.get<ApplicationsPage<RecruitmentEvent>>(path(id)+'/recruitment-events?'+pageQuery(page)),
- interviewHistory:(id:string,page:number)=>apiClient.get<ApplicationsPage<InterviewAppointment & {feedback?:string|null}>>(path(id)+'/interview-history?'+pageQuery(page)),
+ recruitmentEvents:(id:string,page:number,signal?:AbortSignal)=>apiClient.get<ApplicationsPage<RecruitmentEvent>>(path(id)+'/recruitment-events?'+pageQuery(page),reads(signal)),
+ interviewHistory:(id:string,page:number,signal?:AbortSignal)=>apiClient.get<ApplicationsPage<InterviewAppointment & {feedback?:string|null}>>(path(id)+'/interview-history?'+pageQuery(page),reads(signal)),
  scheduleInterview:(id:string,schedule:InterviewSchedule)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/interviews',schedule),
  scheduleBulk:(jobId:string,items:{applicationId:string;schedule:InterviewSchedule}[])=>apiClient.post<Payload<InterviewAppointment[]>>(base+'/jobs/'+encodeURIComponent(jobId)+'/interviews/bulk',{items}),
  cancelInterview:(id:string,interviewId:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/interviews/'+encodeURIComponent(interviewId)+'/cancel',{}),

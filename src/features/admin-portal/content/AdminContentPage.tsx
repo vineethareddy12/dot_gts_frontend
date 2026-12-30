@@ -1,4 +1,5 @@
 'use client';
+import {useLiveRefresh} from '@/lib/liveData';
 import {useEffect,useState,useRef,type FormEvent,type ReactNode} from 'react';
 import {Building2,Globe2,MapPin,FileText,Layers,Plus,CheckCircle2,RotateCcw,ExternalLink,Save} from 'lucide-react';
 import Link from 'next/link';
@@ -30,14 +31,15 @@ function AddressEditor({label,value,onChange}:{label:string;value:Address;onChan
  return <fieldset className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/50 p-4 sm:grid-cols-2"><legend className="px-2 text-sm font-semibold text-slate-700">{label}</legend>{fields.map(k=><label key={k} className="text-sm font-medium">{k==='mapsUrl'?'Google Maps URL':k==='pincode'?'Postal code':k==='line1'?'Address line 1':k==='line2'?'Address line 2':k[0].toUpperCase()+k.slice(1)}<input className={input} required={k!=='line2'} value={value[k]??''} onChange={e=>onChange({...value,[k]:e.target.value})}/></label>)}</fieldset>;
 }
 function CompanyEditor(){
- const [row,setRow]=useState<CompanyRow>(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const load=()=>apiClient.get<{data:CompanyRow}>('/admin/content/company',{cache:'no-store'}).then(r=>setRow(r.data),()=>setError('Could not load company information.'));
+ const [row,setRow]=useState<CompanyRow>(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[dirty,setDirty]=useState(false);
+ const load=()=>apiClient.get<{data:CompanyRow}>('/admin/content/company',{cache:'no-store'}).then(r=>{setRow(r.data);setDirty(false);},()=>setError('Could not load company information.'));
  useEffect(()=>{void load();},[]);
- function update(k:keyof CompanyContent,value:unknown){setRow(r=>r?{...r,data:{...r.data,[k]:value}}:r);}
+ function update(k:keyof CompanyContent,value:unknown){setDirty(true);setRow(r=>r?{...r,data:{...r.data,[k]:value}}:r);}
  async function save(e:FormEvent){e.preventDefault();if(!row||busy)return;setBusy(true);setError('');setNotice('');try{
  const address=(a:Address)=>({...a,full:[a.line1,a.line2,a.city,a.state,a.pincode,a.country].filter(Boolean).join(', ')});
  const data={...row.data,overviewParagraphs:row.data.overviewParagraphs.map(x=>x.trim()).filter(Boolean),address:address(row.data.address),secondaryAddress:row.data.secondaryAddress?address(row.data.secondaryAddress):null,mapsUrl:row.data.address.mapsUrl};
- const r=await apiClient.put<{data:CompanyRow}>('/admin/content/company',{data,version:row.version});setRow(r.data);setNotice('Company information saved. Changes appear on the public website.');}catch(e){setError(e instanceof Error?e.message:'Could not save.');}finally{setBusy(false);}}
+ const r=await apiClient.put<{data:CompanyRow}>('/admin/content/company',{data,version:row.version});setRow(r.data);setDirty(false);setNotice('Company information saved. Changes appear on the public website.');}catch(e){setError(e instanceof Error?e.message:'Could not save.');}finally{setBusy(false);}}
+ useLiveRefresh(async signal=>{const r=await apiClient.get<{data:CompanyRow}>('/admin/content/company',{cache:'no-store',signal});if(!signal.aborted){setRow(r.data);setError('');}},{enabled:!!row&&!dirty&&!busy,pauseOnInput:true});
  if(!row)return <p>{error||'Loading company information…'} {error&&<button className="underline" onClick={()=>void load()}>Retry</button>}</p>;
  return <form onSubmit={save} className="space-y-4">
  {error&&<p role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800">{error}</p>}
@@ -75,6 +77,7 @@ function CompanyEditor(){
 function ServicesEditor(){
  const [rows,setRows]=useState<ServiceRow[]>([]),[page,setPage]=useState(1),[meta,setMeta]=useState(emptyPage),[q,setQ]=useState(''),[status,setStatus]=useState(''),[revision,setRevision]=useState(0),[loading,setLoading]=useState(false),[editing,setEditing]=useState<ServiceRow|null>(null),[creating,setCreating]=useState(false),[form,setForm]=useState({...emptyService}),[slug,setSlug]=useState(''),[file,setFile]=useState<File|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[confirm,setConfirm]=useState<'draft'|'published'|'archived'|null>(null);
  useEffect(()=>{let alive=true;setLoading(true);const search=new URLSearchParams({page:String(page),pageSize:'10',...(q?{search:q}:{}),...(status?{status}:{})});const t=setTimeout(()=>apiClient.get<{data:ServiceRow[];pagination:PageMeta}>('/admin/content/services?'+search).then(r=>{if(alive){if(page>Math.max(1,r.pagination.totalPages)){setPage(Math.max(1,r.pagination.totalPages));return;}setRows(r.data);setMeta(r.pagination);setLoading(false);}},()=>{if(alive){setError('Could not load services.');setLoading(false);}}),200);return()=>{alive=false;clearTimeout(t);};},[page,q,status,revision]);
+ useLiveRefresh(async signal=>{const query=new URLSearchParams({page:String(page),pageSize:'10',...(q?{search:q}:{}),...(status?{status}:{})});const r=await apiClient.get<{data:ServiceRow[];pagination:PageMeta}>('/admin/content/services?'+query,{signal,cache:'no-store'});if(signal.aborted)return;if(page>Math.max(1,r.pagination.totalPages)){setPage(Math.max(1,r.pagination.totalPages));return;}setRows(r.data);setMeta(r.pagination);setError('');},{enabled:!loading&&!busy&&!creating&&!editing,key:JSON.stringify([page,q,status,revision])});
  function edit(r?:ServiceRow){setConfirm(null);setFile(null);setError('');setCreating(!r);setEditing(r??null);setSlug(r?.slug??'');setForm(r?{title:r.title,category:r.category,iconName:r.iconName,shortDescription:r.shortDescription,fullDescription:r.fullDescription,capabilities:r.capabilities,technologies:r.technologies,isPlaceholderNotice:r.isPlaceholderNotice,displayOrder:r.displayOrder}:{...emptyService});}
  const run=async(fn:()=>Promise<{data:ServiceRow}>)=>{if(busy)return;setBusy(true);setError('');try{const r=await fn();setEditing(r.data.status==="archived"?null:r.data);setCreating(false);setConfirm(null);setRevision(x=>x+1);}catch(e){setError(e instanceof Error?e.message:'Could not save service.');}finally{setBusy(false);}};
  const save=(e:FormEvent)=>{e.preventDefault();const payload={...form,capabilities:form.capabilities.map(x=>x.trim()).filter(Boolean),technologies:form.technologies.map(x=>x.trim()).filter(Boolean)};void run(()=>editing?apiClient.put('/admin/content/services/'+editing.id,{...payload,version:editing.version}):apiClient.post('/admin/content/services',{...payload,slug}));};

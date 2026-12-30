@@ -1,4 +1,5 @@
 'use client';
+import {useLiveRefresh} from '@/lib/liveData';
 import InterviewManagement from './InterviewManagement';
 import AdminOfferManagement from './AdminOfferManagement';
 import AdminOnboardingManagement from './AdminOnboardingManagement';
@@ -61,6 +62,7 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
     return () => controller.abort();
   }, [id, revision]);
 
+  useLiveRefresh(async signal=>{const r=await adminApplications.get(id,signal);if(!signal.aborted){setDetail(r.data);setProblem('');}},{enabled:!!detail&&!saving&&!confirm,key:id+':'+revision,pauseOnInput:true});
   const submitStatus = async () => {
     if (!confirm || !detail?.nextStatuses.includes(confirm) || saving) return;
     setSaving(true);
@@ -250,6 +252,7 @@ function useReviewPage<T>(
     return () => controller.abort();
   }, [fetchPage, page, revision, retry]);
 
+  useLiveRefresh(async signal=>{const r=await fetchPage(page,signal);if(signal.aborted)return;if(page>Math.max(1,r.pagination.totalPages)){setPage(Math.max(1,r.pagination.totalPages));return;}setRows(r.data);setMeta(r.pagination);setLoaded(true);setError(false);},{enabled:!loading,key:page+':'+revision+':'+retry,pauseOnInput:true});
   const prepend = (row: T) => {
     refresh();
     if (page !== 1) { setPage(1); return; }

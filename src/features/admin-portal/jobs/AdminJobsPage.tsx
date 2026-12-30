@@ -1,4 +1,5 @@
 'use client';
+import {useLiveRefresh} from '@/lib/liveData';
 
 import React, { useEffect, useState, type FormEvent, useRef } from 'react';
 import Link from 'next/link';
@@ -142,6 +143,8 @@ export default function AdminJobsPage({ view = 'list', jobId, returnStatus, save
     if (view === 'preview' && active) previewHeading.current?.focus({preventScroll:true});
   }, [view, active?.id]);
 
+  useLiveRefresh(async signal=>{const r=await adminJobs.list(page,{q:search,status:filter==='All'?'':filter.toLowerCase(),department:facets.department,employmentType:facets.employment,workMode:facets.mode,location:facets.location,featured:facets.featured===''?'':String(facets.featured==='yes')});if(signal.aborted)return;if(page>Math.max(1,r.pagination.totalPages)){setPage(Math.max(1,r.pagination.totalPages));return;}setJobs(r.data);setPagination(r.pagination);setCounts(r.statusCounts);setSuggestions(r.facets);setListState('ready');},{enabled:isAuthenticated&&isList&&listState!=='loading',key:JSON.stringify([page,filter,search,facets,refreshCount])});
+  useLiveRefresh(async signal=>{if(!jobId)return;const r=await adminJobs.get(jobId);if(!signal.aborted)setActive(r);},{enabled:isAuthenticated&&view==='preview'&&!detailLoading&&!busy,key:jobId+':'+detailRevision,pauseOnInput:true});
   if (isLoading) return <p role="status">Loading administrator session…</p>;
   if (!isAuthenticated) return <p>Sign in as an administrator to manage job postings.</p>;
 

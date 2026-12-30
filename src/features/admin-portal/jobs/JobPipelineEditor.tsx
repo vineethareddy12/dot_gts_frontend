@@ -1,4 +1,5 @@
 'use client';
+import {useLiveRefresh} from '@/lib/liveData';
 import { offerStateLabel } from '@/features/applicant-portal/applications/OfferSummary';
 import {onboardingLabel} from '@/features/applicant-portal/applications/OnboardingSummary';
 import {useEffect,useState} from 'react';
@@ -16,6 +17,8 @@ export default function JobPipelineEditor({jobId}:{jobId:string}){
   const [info,setInfo]=useState('');
   const [reload,setReload]=useState(0);
   useEffect(()=>{const ctrl=new AbortController();setError('');setData(undefined);adminApplications.pipeline(jobId,ctrl.signal).then(({data})=>{if(!ctrl.signal.aborted){setData(data);setRounds(data.rounds.map(r=>r.name));}},()=>{if(!ctrl.signal.aborted)setError('Could not load recruitment pipeline.');});return()=>ctrl.abort();},[jobId,reload]);
+  const dirty=!!data&&JSON.stringify(rounds)!==JSON.stringify(data.rounds.map(r=>r.name));
+  useLiveRefresh(async signal=>{const r=await adminApplications.pipeline(jobId,signal);if(!signal.aborted){setData(r.data);setRounds(r.data.rounds.map(x=>x.name));setError('');}},{enabled:!!data&&!busy&&!dirty,key:jobId+':'+reload,pauseOnInput:true});
   const edit=(i:number,value:string)=>setRounds(old=>old.map((r,n)=>n===i?value:r));
   function move(i:number,step:number){setRounds(old=>{const next=[...old];[next[i],next[i+step]]=[next[i+step],next[i]];return next;});}
   async function save(){
@@ -26,7 +29,7 @@ export default function JobPipelineEditor({jobId}:{jobId:string}){
     try{const result=await adminApplications.savePipeline(jobId,data.version,names.map(name=>({name})));setData(result.data);setRounds(result.data.rounds.map(r=>r.name));setInfo('Recruitment pipeline saved. Existing assigned candidates keep their original version.');}
     catch(e){setError(e instanceof Error?e.message:'Could not save the pipeline.');}finally{setBusy(false);}
   }
-  return <section className="mt-5 space-y-4 rounded-xl border border-brandBorder bg-slate-50 p-4" aria-label="Recruitment process">
+  return <section className="mt-5 space-y-4 rounded-xl border border-brandBorder bg-slate-50 p-4" aria-label="Recruitment process" data-live-dirty={dirty||busy?'true':undefined}>
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-bold">Recruitment process</h3><p className="mt-1 text-sm text-slate-600">Configure interview rounds for this vacancy. Review, selection and offers remain standard stages.</p></div>{data&&<span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-900">{data.version?'Version '+data.version:'Not configured'}</span>}</div>
     {error&&<div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error} <button type="button" disabled={busy} onClick={()=>setReload(n=>n+1)} className="underline">Reload</button></div>}
     {info&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{info}</p>}

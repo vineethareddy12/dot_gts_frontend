@@ -1,4 +1,5 @@
 'use client';
+import {useLiveRefresh} from '@/lib/liveData';
 import {useState} from 'react';
 import {adminApplications,type ApplicationDetail,type InterviewSchedule} from './adminApplications.service';
 import {appointmentDate, interviewLabel,type RecruitmentEvent,type InterviewAppointment} from '@/features/applicant-portal/applications/RecruitmentTimeline';
@@ -30,6 +31,8 @@ export default function InterviewManagement({detail,onChange}:{detail:Applicatio
  const events=eventPage?.data??detail.recruitmentEvents??[],attempts=attemptPage?.data??detail.interviewHistory??[];
  async function pageEvents(page:number){setBusy(true);try{setEventPage(await adminApplications.recruitmentEvents(detail.id,page));}catch{setError('Could not load notifications.');}finally{setBusy(false);}}
  async function pageAttempts(page:number){setBusy(true);try{setAttemptPage(await adminApplications.interviewHistory(detail.id,page));}catch{setError('Could not load interview history.');}finally{setBusy(false);}}
+ useLiveRefresh(async signal=>{if(!eventPage)return;const r=await adminApplications.recruitmentEvents(detail.id,eventPage.pagination.page,signal);if(!signal.aborted)setEventPage(r);},{enabled:!!eventPage&&!busy,key:detail.id+':'+eventPage?.pagination.page,pauseOnInput:true});
+ useLiveRefresh(async signal=>{if(!attemptPage)return;const r=await adminApplications.interviewHistory(detail.id,attemptPage.pagination.page,signal);if(!signal.aborted)setAttemptPage(r);},{enabled:!!attemptPage&&!busy,key:detail.id+':'+attemptPage?.pagination.page,pauseOnInput:true});
  const p=detail.pipeline,round=p?.rounds.find(r=>r.position===p.currentRound),a=round?.appointment;
  const canSchedule=p?.outcome==='IN_PROGRESS'&&!!round;
  const active=!!a&&['SCHEDULED','ACCEPTED','RESCHEDULE_REQUESTED'].includes(a.state);
@@ -39,7 +42,7 @@ export default function InterviewManagement({detail,onChange}:{detail:Applicatio
   try{const {data}=await fn();onChange(data);setEventPage(null);setAttemptPage(null);setNotice(ok);setShow(false);setFeedback('');setConfirmFinal(false);setEmailPreview('');}
   catch(e){setError(e instanceof Error?e.message:'Could not complete this action.');}finally{setBusy(false);}
  }
- return <section className="mt-4 space-y-4 rounded-xl border border-blue-100 bg-white p-4" aria-label="Interview management">
+ return <section className="mt-4 space-y-4 rounded-xl border border-blue-100 bg-white p-4" aria-label="Interview management" data-live-dirty={show||busy||!!feedback.trim()||confirmFinal||!!emailPreview?'true':undefined}>
  <h3 className="text-lg font-bold">{detail.pipeline?"Interview management":"Recruitment communication"}</h3>
  {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}{notice&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
  {canSchedule&&round&&<><div className="flex flex-wrap justify-between gap-2"><div><p className="text-sm font-semibold">Current round: {round.name}</p><p className="text-xs text-slate-600">{interviewLabel(round.status)}</p></div><button type="button" disabled={busy} className={primary} onClick={()=>setShow(v=>!v)}>{a?'Schedule replacement':'Schedule interview'}</button></div>

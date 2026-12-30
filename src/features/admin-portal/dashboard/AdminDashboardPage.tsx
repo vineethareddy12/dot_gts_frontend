@@ -1,4 +1,5 @@
 'use client';
+import {useLiveRefresh} from '@/lib/liveData';
 
 import React, { useState, useEffect } from 'react';
 import RecruitmentOverview from './RecruitmentOverview';
@@ -67,6 +68,9 @@ export default function AdminDashboardPage() {
     return () => { current = false; };
   }, [selectedKpi, modalPage, revision]);
 
+  useLiveRefresh(async signal=>{const next=await dashboardService.getMetrics();if(!signal.aborted)setMetrics(next);},{enabled:!loading,key:String(revision)});
+  useLiveRefresh(async signal=>{const next=await dashboardService.getRecentActivities(activityPage);if(signal.aborted)return;const last=Math.max(1,next.pagination.totalPages);if(activityPage>last){setActivityPage(last);return;}setActivities(next.data);setActivityMeta(next.pagination);setActivityError(false);},{enabled:!activityLoading,key:activityPage+':'+revision});
+  useLiveRefresh(async signal=>{const next=await dashboardService.getRecentActivities(modalPage,selectedKpi==='logins'?'logins':'all');if(signal.aborted)return;if(modalPage>Math.max(1,next.pagination.totalPages)){setModalPage(Math.max(1,next.pagination.totalPages));return;}setModalActivities(next.data);setModalMeta(next.pagination);setModalError(false);},{enabled:!modalLoading&&(selectedKpi==='events'||selectedKpi==='logins'),key:selectedKpi+':'+modalPage+':'+revision});
   const kpiCards = [
     {
       id: 'events',

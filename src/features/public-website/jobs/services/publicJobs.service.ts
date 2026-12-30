@@ -72,8 +72,8 @@ export async function getPublicJobFacets(signal?: AbortSignal): Promise<PublicJo
   return body.data;
 }
 
-export async function getPublicJob(id: string): Promise<PublicJob | null> {
-  const res = await readUpstream(`${base()}/${encodeURIComponent(id)}`, { cache: 'no-store' });
+export async function getPublicJob(id: string, signal?: AbortSignal): Promise<PublicJob | null> {
+  const res = await readUpstream(`${base()}/${encodeURIComponent(id)}`, { cache: 'no-store', signal });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error('Could not load job details.');
   const body: { data: Omit<PublicJob, 'status'> } = await res.json();

@@ -1,3 +1,4 @@
+import {notifyDataChanged} from '@/lib/liveData';
 import type { OnboardingRecord } from './OnboardingSummary';
 import type { OfferRecord } from './OfferSummary';
 import type { ApplicationPipeline, RecruitmentEvent } from './RecruitmentTimeline';
@@ -63,7 +64,7 @@ async function request<T>(path: string, opts: RequestInit = {}): Promise<T> {
     throw new ApplicantWorkspaceError(503, '', 'Could not connect. Please try again.');
   }
   const payload = await res.json().catch(() => null);
-  if (res.ok && payload?.success === true) return payload as T;
+  if (res.ok && payload?.success === true) {if(opts.method&&opts.method!=='GET')notifyDataChanged();return payload as T;}
   const code = typeof payload?.code === 'string' ? payload.code : '';
   const text = res.status === 401 ? 'Your session ended. Sign in to continue.' :
     res.status === 413 ? 'Files can be at most 3 MB.' :
@@ -79,10 +80,10 @@ const paged = (page: number, extra?: Record<string, string>) =>
 const idPart = (value: string) => encodeURIComponent(value);
 const withBody = (method: string, data: unknown): RequestInit => ({ method, body: JSON.stringify(data) });
 export const applicantWorkspace = {
- myOffers:(page:number)=>request<ListResult<OfferDirectoryRow>>('/offers?'+paged(page)),
+ myOffers:(page:number,signal?:AbortSignal)=>request<ListResult<OfferDirectoryRow>>('/offers?'+paged(page),{signal}),
  submitOnboarding:(id:string,input:{phone:string;emergencyContact:string;bloodGroup:string;fileName:string;contentBase64:string;consent:true})=>request<{data:ApplicationDetail}>('/applications/'+idPart(id)+'/onboarding/submit',withBody('POST',input)),
 
- offers:(id:string,page:number)=>request<ListResult<OfferRecord>>('/applications/'+idPart(id)+'/offers?'+paged(page)),
+ offers:(id:string,page:number,signal?:AbortSignal)=>request<ListResult<OfferRecord>>('/applications/'+idPart(id)+'/offers?'+paged(page),{signal}),
  offerDownload:(id:string,offerId:string)=>prefix+'/applications/'+idPart(id)+'/offers/'+idPart(offerId)+'/download',
  respondOffer:(id:string,offerId:string,action:'ACCEPT'|'DECLINE',note:string)=>request<{data:ApplicationDetail}>('/applications/'+idPart(id)+'/offers/'+idPart(offerId)+'/respond',withBody('POST',{action,note})),
 
@@ -95,7 +96,7 @@ export const applicantWorkspace = {
   download: (id: string) => prefix + '/documents/' + idPart(id) + '/download',
   applications: (page: number, signal?: AbortSignal) => request<ListResult<ApplicationRecord>>('/applications?' + paged(page), { signal }),
   application: (id: string, signal?: AbortSignal) => request<{data:ApplicationDetail}>('/applications/' + idPart(id), { signal }),
-  recruitmentEvents:(id:string,page:number)=>request<ListResult<RecruitmentEvent>>('/applications/'+idPart(id)+'/recruitment-events?'+paged(page)),
+  recruitmentEvents:(id:string,page:number,signal?:AbortSignal)=>request<ListResult<RecruitmentEvent>>('/applications/'+idPart(id)+'/recruitment-events?'+paged(page),{signal}),
   respondInterview:(applicationId:string,interviewId:string,action:'ACCEPT'|'REQUEST_RESCHEDULE',note='')=>request<{data:ApplicationDetail}>('/applications/'+idPart(applicationId)+'/interviews/'+idPart(interviewId)+'/respond',withBody('POST',{action,note})),
   submit: (jobId: string, resumeId: string, certificateIds: string[]) =>
     request<{data:ApplicationRecord}>('/applications', withBody('POST', {jobId,resumeId,certificateIds,privacyAcknowledged:true})),
