@@ -1,4 +1,4 @@
-import type { ApplicationPipeline } from '@/features/applicant-portal/applications/RecruitmentTimeline';
+import type { ApplicationPipeline, InterviewAppointment, RecruitmentEvent } from '@/features/applicant-portal/applications/RecruitmentTimeline';
 import type { EmploymentEntry } from '@/features/applicant-portal/applications/workspace-api';
 import type { ApplicationRequirements, DocumentKind } from '@/features/applicant-portal/applications/applicationRequirements';
 import type { PageMeta } from '../components/AdminPager';
@@ -22,6 +22,7 @@ export interface ApplicationSummary {
   fullName: string;
   email: string;
   interviewStage?: string | null;
+  interviewPosition?:number|null; interviewState?:string|null; recruitmentOutcome?:string|null;
   submittedAt: string;
   updatedAt: string;
 }
@@ -63,6 +64,7 @@ export interface ReviewHistory {
 export interface ApplicationDetail extends ApplicationSummary {
   profile: SubmittedProfile;
   pipeline?: ApplicationPipeline | null;
+  recruitmentEvents?:RecruitmentEvent[]; interviewHistory?:Array<InterviewAppointment & {feedback?:string|null}>;
   requirements?: ApplicationRequirements;
   documents: SubmittedDocument[];
   notes: InternalNote[];
@@ -82,8 +84,17 @@ const base = '/admin/applications';
 const path = (id: string) => base + '/' + encodeURIComponent(id);
 const pageQuery = (page: number) => new URLSearchParams({ page: String(page), pageSize: '10' });
 const reads = (signal?: AbortSignal): RequestInit => ({ cache: 'no-store', signal });
-export type JobPipeline={id:string;title:string;version:number;createdAt:string|null;rounds:{name:string}[];counts:Partial<Record<ApplicationStatus,number>>;interviewProcesses:number};
+export type JobPipeline={id:string;title:string;version:number;createdAt:string|null;rounds:{name:string}[];counts:Partial<Record<ApplicationStatus,number>>;interviewProcesses:number;recruitmentCounts?:Record<string,number>};
+export type InterviewSchedule={requestId:string;roundPosition:number;replacesId:string|null;scheduledAt:string;durationMinutes:number;timezone:string;mode:'ONLINE'|'IN_PERSON'|'TELEPHONE';location:string;interviewer:string;instructions:string};
 export const adminApplications = {
+ recruitmentEvents:(id:string,page:number)=>apiClient.get<ApplicationsPage<RecruitmentEvent>>(path(id)+'/recruitment-events?'+pageQuery(page)),
+ interviewHistory:(id:string,page:number)=>apiClient.get<ApplicationsPage<InterviewAppointment & {feedback?:string|null}>>(path(id)+'/interview-history?'+pageQuery(page)),
+ scheduleInterview:(id:string,schedule:InterviewSchedule)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/interviews',schedule),
+ scheduleBulk:(jobId:string,items:{applicationId:string;schedule:InterviewSchedule}[])=>apiClient.post<Payload<InterviewAppointment[]>>(base+'/jobs/'+encodeURIComponent(jobId)+'/interviews/bulk',{items}),
+ cancelInterview:(id:string,interviewId:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/interviews/'+encodeURIComponent(interviewId)+'/cancel',{}),
+ result:(id:string,interviewId:string,result:string,feedback:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/interviews/'+encodeURIComponent(interviewId)+'/result',{result,feedback}),
+ finalSelection:(id:string,outcome:'SELECTED'|'NOT_SELECTED')=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/final-selection',{outcome}),
+ emailEvent:(id:string,eventId:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/recruitment-events/'+encodeURIComponent(eventId)+'/email',{}),
   pipeline:(jobId:string,signal?:AbortSignal)=>apiClient.get<Payload<JobPipeline>>(base+'/jobs/'+encodeURIComponent(jobId)+'/pipeline',reads(signal)),
   savePipeline:(jobId:string,expectedVersion:number,rounds:{name:string}[])=>apiClient.put<Payload<JobPipeline>>(base+'/jobs/'+encodeURIComponent(jobId)+'/pipeline',{expectedVersion,rounds}),
   startPipeline:(id:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/pipeline/start',{}),

@@ -1,4 +1,4 @@
-import type { ApplicationPipeline } from './RecruitmentTimeline';
+import type { ApplicationPipeline, RecruitmentEvent } from './RecruitmentTimeline';
 export const MAX_DOCUMENT_SIZE = 3 * 1024 * 1024;
 export const PAGE_SIZE = 10;
 import type { DocumentKind, ApplicationRequirements } from './applicationRequirements';
@@ -28,10 +28,12 @@ export interface ApplicantDocument {
 }
 export interface ApplicationRecord {
   id: string; reference: string; status: ApplicantStatus; jobId: string; jobTitle: string; submittedAt: string; updatedAt: string;
+  interviewStage?:string|null;interviewPosition?:number|null;interviewState?:string|null;recruitmentOutcome?:string|null;
 }
 export interface ApplicationDetail extends ApplicationRecord {
   profile: Profile;
   pipeline?: ApplicationPipeline | null;
+  recruitmentEvents?:RecruitmentEvent[];
   requirements?: ApplicationRequirements;
   documents: ApplicantDocument[];
 }
@@ -83,6 +85,8 @@ export const applicantWorkspace = {
   download: (id: string) => prefix + '/documents/' + idPart(id) + '/download',
   applications: (page: number, signal?: AbortSignal) => request<ListResult<ApplicationRecord>>('/applications?' + paged(page), { signal }),
   application: (id: string, signal?: AbortSignal) => request<{data:ApplicationDetail}>('/applications/' + idPart(id), { signal }),
+  recruitmentEvents:(id:string,page:number)=>request<ListResult<RecruitmentEvent>>('/applications/'+idPart(id)+'/recruitment-events?'+paged(page)),
+  respondInterview:(applicationId:string,interviewId:string,action:'ACCEPT'|'REQUEST_RESCHEDULE',note='')=>request<{data:ApplicationDetail}>('/applications/'+idPart(applicationId)+'/interviews/'+idPart(interviewId)+'/respond',withBody('POST',{action,note})),
   submit: (jobId: string, resumeId: string, certificateIds: string[]) =>
     request<{data:ApplicationRecord}>('/applications', withBody('POST', {jobId,resumeId,certificateIds,privacyAcknowledged:true})),
 };

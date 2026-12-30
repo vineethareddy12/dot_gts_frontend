@@ -12,6 +12,8 @@ import {
   type ApplicationDetail, type ApplicationStatus, type ApplicationSummary,
 } from './adminApplications.service';
 import ApplicationReview from './ApplicationReview';
+import BulkInterviewPanel from './BulkInterviewPanel';
+import {interviewLabel} from '@/features/applicant-portal/applications/RecruitmentTimeline';
 import { ApplicationBadge, formatApplicationDate } from './applicationPresentation';
 
 const roles = ['SUPER_ADMIN', 'HR_MANAGER', 'RECRUITER'];
@@ -97,6 +99,8 @@ function ApplicationsWorkspace() {
   const [status, setStatus] = useState<ApplicationStatus | ''>('');
   const [job, setJob] = useState<JobChoice | null>(null);
   const [selectedId, setSelectedId] = useState('');
+  const [bulk,setBulk]=useState<string[]>([]);
+  const [bulkNotice,setBulkNotice]=useState('');
   const [revision, setRevision] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [pending, setPending] = useState(true);
@@ -104,6 +108,8 @@ function ApplicationsWorkspace() {
   const requestNumber = useRef(0);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const jobId = job?.id;
+  useEffect(()=>{setBulk([]);setBulkNotice('');},[jobId,search,status,page]);
+  const eligible=(row:ApplicationSummary)=>Boolean(jobId&&row.jobId===jobId&&row.status==='SHORTLISTED'&&row.recruitmentOutcome==='IN_PROGRESS'&&row.interviewPosition&&!row.interviewState);
   useEffect(()=>{
     const id=new URLSearchParams(window.location.search).get('jobId');
     if(!id)return;
@@ -145,9 +151,9 @@ function ApplicationsWorkspace() {
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [search, status, jobId, page, revision]);
 
-  const syncStatus = useCallback(({ id, status, updatedAt, interviewStage }: ApplicationDetail) => {
+  const syncStatus = useCallback(({ id, status, updatedAt, interviewStage, interviewPosition, interviewState, recruitmentOutcome }: ApplicationDetail) => {
     refresh();
-    setRows((rows) => rows.map((row) => row.id === id ? { ...row, status, updatedAt, interviewStage } : row));
+    setRows((rows) => rows.map((row) => row.id === id ? { ...row, status, updatedAt, interviewStage, interviewPosition, interviewState, recruitmentOutcome } : row));
   }, [refresh]);
   const closeDetail = useCallback(() => {
     setSelectedId('');
@@ -188,6 +194,8 @@ function ApplicationsWorkspace() {
           {filtersActive && <div className="flex justify-end border-b border-brandBorder px-5 py-2">
             <Button size="sm" variant="ghost" onClick={() => { setJob(null); setStatus(''); setSearch(''); setPage(1); }}>Clear filters</Button>
           </div>}
+          {bulkNotice&&<p role="status" className="bg-emerald-50 p-3 text-sm text-emerald-800">{bulkNotice}</p>}
+          {jobId&&rows.some(r=>bulk.includes(r.id)&&eligible(r))&&<BulkInterviewPanel key={bulk.join(',')} jobId={jobId} rows={rows.filter(r=>bulk.includes(r.id)&&eligible(r))} onDone={()=>{setBulk([]);setBulkNotice('Interviews scheduled. Candidate portal notifications are available.');refresh();}}/>}
           {failed && <div role="alert" className="border-b border-rose-100 bg-rose-50 px-5 py-3 text-sm text-rose-800">
             {loaded ? 'Couldn’t refresh. Previously loaded applications are still shown.' : 'Couldn’t load applications.'}
             {' '}<button type="button" className="font-semibold underline" onClick={refresh}>Try again</button>
@@ -208,12 +216,12 @@ function ApplicationsWorkspace() {
               <tbody className="divide-y divide-brandBorder">{rows.map((row) => <tr key={row.id}
                 className={'grid min-w-0 grid-cols-2 gap-x-2 px-3 py-2 md:table-row md:p-0 ' + (selectedId === row.id ? 'bg-blue-50/50' : '')}>
                 <td className="col-span-2 min-w-0 p-2 md:p-3">
-                  <p className="break-words font-bold">{row.fullName}</p>
+                  {eligible(row)&&<label className="mb-2 flex items-center gap-2 text-xs font-semibold text-blue-800"><input type="checkbox" checked={bulk.includes(row.id)} onChange={e=>setBulk(old=>e.target.checked?[...old,row.id]:old.filter(id=>id!==row.id))}/> Select for bulk scheduling</label>}<p className="break-words font-bold">{row.fullName}</p>
                   <p className="break-all text-xs text-slate-600">{row.email}</p>
                   <p className="break-words text-xs text-slate-500">{row.reference}</p>
                 </td>
                 <td className="min-w-0 break-words p-2 md:p-3">{row.jobTitle}</td>
-                <td className="min-w-0 p-2 md:p-3"><ApplicationBadge status={row.status} />{row.interviewStage&&<p className="mt-1 break-words text-xs text-blue-800">{row.interviewStage} · Awaiting scheduling</p>}</td>
+                <td className="min-w-0 p-2 md:p-3"><ApplicationBadge status={row.status} />{row.interviewStage&&<p className="mt-1 break-words text-xs text-blue-800">{row.recruitmentOutcome&&row.recruitmentOutcome!=='IN_PROGRESS'?interviewLabel(row.recruitmentOutcome):row.interviewStage+' · '+interviewLabel(row.interviewState||'READY_TO_SCHEDULE')}</p>}</td>
                 <td className="min-w-0 p-2 text-xs text-slate-600 md:p-3">{formatApplicationDate(row.submittedAt)}</td>
                 <td className="p-2 md:p-3">
                   <Button type="button" size="sm" variant="outline" aria-label={'Review application ' + row.reference}

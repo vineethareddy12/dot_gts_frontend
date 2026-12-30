@@ -9,7 +9,9 @@ import {
 } from './workspace-api';
 import { documentLabels, documentRequirementMet, noAdditionalRequirements, mandatoryProfileFields, profileRequirementFields, profileRequirementLabels, requiredValuePresent, supportingDocumentKinds, type ProfileRequirementField } from './applicationRequirements';
 import { EmploymentHistoryEditor, EmploymentHistorySummary, historyComplete, displayNotice, displaySalary } from './EmploymentHistory';
-import { RecruitmentTimeline } from './RecruitmentTimeline';
+import PagedRecruitmentUpdates from './PagedRecruitmentUpdates';
+import ApplicantInterviewActions from './ApplicantInterviewActions';
+import { RecruitmentTimeline, interviewLabel } from './RecruitmentTimeline';
 import ApplicantPasswordForm from '../auth/ApplicantPasswordForm';
 import { isApplicantPhone } from '../auth/applicantAuth.shared';
 import { APPLICANT_HOME, applyPath, applicantAuthLink } from './apply-path';
@@ -426,11 +428,11 @@ export function ApplicationsView(){
     <div className={card+' space-y-4'}><Alert message={data.error}/>
       {data.pending&&!data.value&&<p role="status">Loading applications…</p>}
       {!data.pending&&!data.error&&data.value?.data.length===0&&<p>No applications yet. <Link href={APPLICANT_HOME+'/jobs'} className={link}>Browse open jobs</Link></p>}
-      {data.value?.data.map(row=><article key={row.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-brandBorder pb-4"><div><h2 className="font-semibold">{row.jobTitle}</h2><p className="text-sm text-brandText-secondary">{row.reference} · Submitted {formatDate(row.submittedAt)}</p><div className="mt-2"><StatusBadge status={row.status}/></div></div><button className={secondary} type="button" aria-expanded={selected===row.id} onClick={()=>setSelected(current=>current===row.id?'':row.id)}>{selected===row.id?'Hide details':'View details'}</button></article>)}
+      {data.value?.data.map(row=><article key={row.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-brandBorder pb-4"><div><h2 className="font-semibold">{row.jobTitle}</h2><p className="text-sm text-brandText-secondary">{row.reference} · Submitted {formatDate(row.submittedAt)}</p><div className="mt-2"><StatusBadge status={row.status}/>{row.recruitmentOutcome&&<span className="ml-2 text-xs font-semibold text-blue-800">{row.recruitmentOutcome==="IN_PROGRESS"?row.interviewStage+" · "+interviewLabel(row.interviewState||"READY_TO_SCHEDULE"):interviewLabel(row.recruitmentOutcome)}</span>}</div></div><button className={secondary} type="button" aria-expanded={selected===row.id} onClick={()=>setSelected(current=>current===row.id?'':row.id)}>{selected===row.id?'Hide details':'View details'}</button></article>)}
       <PageNav page={page} change={next=>{setSelected('');setPage(next);}} busy={data.pending} pagination={data.value?.pagination}/>
       {selected&&<section className="space-y-2 rounded-xl bg-softblue-50 p-4 text-sm" aria-busy={detailBusy}>
         {detailBusy&&<p role="status">Loading application details…</p>}<Alert message={detailError}/>
-        {detail&&<><h2 className="font-semibold">{detail.jobTitle} · {detail.reference}</h2><div className="flex flex-wrap items-center gap-2"><StatusBadge status={detail.status}/><span className="text-xs text-slate-500">Last updated {formatDate(detail.updatedAt)}</span></div><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline}/>
+        {detail&&<><h2 className="font-semibold">{detail.jobTitle} · {detail.reference}</h2><div className="flex flex-wrap items-center gap-2"><StatusBadge status={detail.status}/><span className="text-xs text-slate-500">Last updated {formatDate(detail.updatedAt)}</span></div><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline}/><ApplicantInterviewActions key={detail.id} detail={detail} onChange={setDetail}/><PagedRecruitmentUpdates key={detail.recruitmentEvents?.[0]?.id??detail.id} detail={detail}/>
           {detail.profile&&<><h3 className="font-semibold">Submitted profile</h3><ProfileSnapshot profile={detail.profile}/></>}
           <ul className="space-y-1">{detail.documents.map(doc=><li key={doc.id}><a className={link} href={api.download(doc.id)}>{doc.fileName}</a> <span className="text-xs text-slate-500">· {documentLabels[doc.kind]}</span></li>)}</ul></>}
       </section>}

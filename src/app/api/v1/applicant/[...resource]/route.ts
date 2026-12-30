@@ -6,6 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BODY_LIMIT = 4096;
+const PROFILE_BODY_LIMIT=65536;
 const FILE_REQUEST_LIMIT = 4 * 1024 * 1024 + 4096;
 const routeHeaders = () => new Headers({
   'Cache-Control': 'private, no-store',
@@ -24,6 +25,8 @@ function candidateResource(method: string, segments: string[]) {
     }
   }
   if (!id || !ID.test(id)) return undefined;
+  if(segments.length===3 && page==='applications' && action==='recruitment-events' && method==='GET')return {path:'/applications/'+id+'/recruitment-events',paged:true};
+  if (segments.length===5 && page==='applications' && action==='interviews' && ID.test(segments[3]) && segments[4]==='respond' && method==='POST') return {path:'/applications/'+id+'/interviews/'+segments[3]+'/respond'};
   if (segments.length === 2 && page === 'documents' && method === 'DELETE') return { path: '/documents/' + id };
   if (segments.length === 2 && page === 'applications' && method === 'GET') return { path: '/applications/' + id };
   if (segments.length === 3 && page === 'documents' && action === 'download' && method === 'GET') {
@@ -73,7 +76,7 @@ async function handle(request: Request, context: Context) {
     let body: string | undefined;
     if (['PATCH','POST'].includes(method)) {
       if (!/^application\/json(?:\s*;|\s*$)/i.test(request.headers.get('content-type') || '')) return answer(415, 'JSON is required.');
-      const raw = await readBody(request, resource.upload ? FILE_REQUEST_LIMIT : BODY_LIMIT);
+      const raw = await readBody(request, resource.upload ? FILE_REQUEST_LIMIT : resource.path==='/profile' ? PROFILE_BODY_LIMIT : BODY_LIMIT);
       if (raw === null) return answer(413, 'The document is too large.');
       body = raw;
     }
