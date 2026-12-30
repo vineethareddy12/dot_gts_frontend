@@ -221,10 +221,13 @@ export default function EmployeeDirectoryPage() {
     setActionLoading((current) => ({ ...current, [emp.id]: 'mail' }));
     try {
       const res = await adminEmployeeService.sendCardEmail(emp.id);
-      toast.success('Email Dispatched', res.message || `Official pass sent to ${emp.email}`);
+      if(!res.success)throw new Error(res.message||'Email was not accepted.');
+      toast.success('Email accepted', res.message || 'The provider accepted the email. Inbox delivery is not confirmed.');
       loadData();
+      return true;
     } catch (err: any) {
       toast.error('Email failed', err.message);
+      return false;
     } finally {
       finishRowAction(emp.id);
     }
@@ -801,7 +804,7 @@ export default function EmployeeDirectoryPage() {
           employee={cardPreviewTarget}
           onClose={() => setCardPreviewTarget(null)}
           onSendEmail={async (emp) => {
-            await handleSendEmail(emp);
+            if(!(await handleSendEmail(emp)))throw new Error("Email was not accepted.");
             setCardPreviewTarget((prev) => (prev ? { ...prev, emailStatus: 'SENT' } : null));
           }}
           onGenerateCard={async (emp) => {

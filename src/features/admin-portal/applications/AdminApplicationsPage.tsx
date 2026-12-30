@@ -1,5 +1,6 @@
 'use client';
 import { offerStateLabel } from '@/features/applicant-portal/applications/OfferSummary';
+import { onboardingLabel } from '@/features/applicant-portal/applications/OnboardingSummary';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ClipboardList, RefreshCw, Search } from 'lucide-react';
@@ -152,9 +153,9 @@ function ApplicationsWorkspace() {
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [search, status, jobId, page, revision]);
 
-  const syncStatus = useCallback(({ id, status, updatedAt, interviewStage, interviewPosition, interviewState, recruitmentOutcome, offerState }: ApplicationDetail) => {
+  const syncStatus = useCallback(({ id, status, updatedAt, interviewStage, interviewPosition, interviewState, recruitmentOutcome, offerState, onboardingState }: ApplicationDetail) => {
     refresh();
-    setRows((rows) => rows.map((row) => row.id === id ? { ...row, status, updatedAt, interviewStage, interviewPosition, interviewState, recruitmentOutcome, offerState } : row));
+    setRows((rows) => rows.map((row) => row.id === id ? { ...row, status, updatedAt, interviewStage, interviewPosition, interviewState, recruitmentOutcome, offerState, onboardingState } : row));
   }, [refresh]);
   const closeDetail = useCallback(() => {
     setSelectedId('');
@@ -222,7 +223,7 @@ function ApplicationsWorkspace() {
                   <p className="break-words text-xs text-slate-500">{row.reference}</p>
                 </td>
                 <td className="min-w-0 break-words p-2 md:p-3">{row.jobTitle}</td>
-                <td className="min-w-0 p-2 md:p-3"><ApplicationBadge status={row.status} />{row.interviewStage&&<p className="mt-1 break-words text-xs text-blue-800">{row.recruitmentOutcome&&row.recruitmentOutcome!=='IN_PROGRESS'?interviewLabel(row.recruitmentOutcome):row.interviewStage+' · '+interviewLabel(row.interviewState||'READY_TO_SCHEDULE')}</p>}{row.offerState&&<p className="mt-1 text-xs font-semibold text-emerald-800">{offerStateLabel(row.offerState)}</p>}</td>
+                <td className="min-w-0 p-2 md:p-3"><ApplicationBadge status={row.status} />{row.interviewStage&&<p className="mt-1 break-words text-xs text-blue-800">{row.recruitmentOutcome&&row.recruitmentOutcome!=='IN_PROGRESS'?interviewLabel(row.recruitmentOutcome):row.interviewStage+' · '+interviewLabel(row.interviewState||'READY_TO_SCHEDULE')}</p>}{row.offerState&&<p className="mt-1 text-xs font-semibold text-emerald-800">{offerStateLabel(row.offerState)}</p>}{row.onboardingState&&<p className="mt-1 text-xs font-semibold text-blue-800">{onboardingLabel(row.onboardingState)}</p>}</td>
                 <td className="min-w-0 p-2 text-xs text-slate-600 md:p-3">{formatApplicationDate(row.submittedAt)}</td>
                 <td className="p-2 md:p-3">
                   <Button type="button" size="sm" variant="outline" aria-label={'Review application ' + row.reference}

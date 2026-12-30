@@ -1,3 +1,4 @@
+import type { OnboardingRecord } from './OnboardingSummary';
 import type { OfferRecord } from './OfferSummary';
 import type { ApplicationPipeline, RecruitmentEvent } from './RecruitmentTimeline';
 export const MAX_DOCUMENT_SIZE = 3 * 1024 * 1024;
@@ -29,11 +30,11 @@ export interface ApplicantDocument {
 }
 export interface ApplicationRecord {
   id: string; reference: string; status: ApplicantStatus; jobId: string; jobTitle: string; submittedAt: string; updatedAt: string;
-  interviewStage?:string|null;interviewPosition?:number|null;interviewState?:string|null;recruitmentOutcome?:string|null;offerState?:string|null;
+  interviewStage?:string|null;interviewPosition?:number|null;interviewState?:string|null;recruitmentOutcome?:string|null;offerState?:string|null;onboardingState?:string|null;
 }
 export interface ApplicationDetail extends ApplicationRecord {
   profile: Profile;
-  pipeline?: ApplicationPipeline | null; offer?:OfferRecord|null;
+  pipeline?: ApplicationPipeline | null; offer?:OfferRecord|null;onboarding?:OnboardingRecord|null;
   recruitmentEvents?:RecruitmentEvent[];
   requirements?: ApplicationRequirements;
   documents: ApplicantDocument[];
@@ -77,6 +78,8 @@ const paged = (page: number, extra?: Record<string, string>) =>
 const idPart = (value: string) => encodeURIComponent(value);
 const withBody = (method: string, data: unknown): RequestInit => ({ method, body: JSON.stringify(data) });
 export const applicantWorkspace = {
+ submitOnboarding:(id:string,input:{phone:string;emergencyContact:string;bloodGroup:string;fileName:string;contentBase64:string;consent:true})=>request<{data:ApplicationDetail}>('/applications/'+idPart(id)+'/onboarding/submit',withBody('POST',input)),
+
  offers:(id:string,page:number)=>request<ListResult<OfferRecord>>('/applications/'+idPart(id)+'/offers?'+paged(page)),
  offerDownload:(id:string,offerId:string)=>prefix+'/applications/'+idPart(id)+'/offers/'+idPart(offerId)+'/download',
  respondOffer:(id:string,offerId:string,action:'ACCEPT'|'DECLINE',note:string)=>request<{data:ApplicationDetail}>('/applications/'+idPart(id)+'/offers/'+idPart(offerId)+'/respond',withBody('POST',{action,note})),

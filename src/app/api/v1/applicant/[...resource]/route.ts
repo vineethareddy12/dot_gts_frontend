@@ -25,6 +25,7 @@ function candidateResource(method: string, segments: string[]) {
     }
   }
   if (!id || !ID.test(id)) return undefined;
+  if(segments.length===4 && page==='applications' && action==='onboarding' && segments[3]==='submit' && method==='POST')return {path:'/applications/'+id+'/onboarding/submit',upload:true};
   if(segments.length===3 && page==='applications' && action==='offers' && method==='GET')return {path:'/applications/'+id+'/offers',paged:true};
   if(segments.length===5 && page==='applications' && action==='offers' && ID.test(segments[3])){
     if(segments[4]==='download' && method==='GET') return {path:'/applications/'+id+'/offers/'+segments[3]+'/download',download:true};

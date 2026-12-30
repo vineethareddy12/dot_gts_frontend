@@ -606,7 +606,7 @@ export function IdCardModal({
                 {emailState === 'loading'
                   ? 'Sending...'
                   : emailState === 'success'
-                  ? 'Sent!'
+                  ? 'Accepted!'
                   : employee.emailStatus === 'SENT'
                   ? 'Resend'
                   : 'Send Email'}
