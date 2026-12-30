@@ -79,6 +79,7 @@ export function ApplicantOverview({fullName}:{fullName:string}) {
   const documents=useResource(useCallback((signal:AbortSignal)=>api.documents(1,signal),[]));
   const applications=useResource(useCallback((signal:AbortSignal)=>api.applications(1,signal),[]));
   const jobs=usePublicJobs({page:1,pageSize:10});
+  const offers=useResource(useCallback(()=>api.myOffers(1),[]));
   const p=profile.value?.data;
   const items=p?[
     {label:'Personal details', done:Boolean(p.fullName.trim() && p.email), optional:false},
@@ -89,22 +90,24 @@ export function ApplicantOverview({fullName}:{fullName:string}) {
   const requiredItems=items.filter(item=>!item.optional);
   const percent=requiredItems.length?Math.round(requiredItems.filter(i=>i.done).length/requiredItems.length*100):null;
   const stats=[
-    {label:'My applications',value:applications.value?.pagination.total,icon:ClipboardList,href:'/applications'},
-    {label:'Open jobs',value:jobs.pagination?.total,icon:BriefcaseBusiness,href:'/jobs'},
-    {label:'Saved documents',value:documents.value?.pagination.total,icon:FileText,href:'/documents'},
+    {label:'My applications',value:applications.error?undefined:applications.value?.pagination.total,icon:ClipboardList,href:'/applications'},
+    {label:'Open jobs',value:jobs.status==='error'?undefined:jobs.pagination?.total,icon:BriefcaseBusiness,href:'/jobs'},
+    {label:'Saved documents',value:documents.error?undefined:documents.value?.pagination.total,icon:FileText,href:'/documents'},
+    {label:'My offers',value:offers.error?undefined:offers.value?.pagination.total,icon:CheckCircle2,href:'/offers'},
   ];
   return <div className="space-y-6">
     <section className="overflow-hidden rounded-2xl bg-[#0b203b] px-6 py-7 text-white sm:flex sm:items-center sm:justify-between sm:gap-4 sm:px-8">
       <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-widest text-blue-200">Your career workspace</p><h1 className="mt-2 break-words text-2xl font-bold sm:text-3xl">Welcome, {fullName}</h1><p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300">Manage your profile, discover opportunities and track every application in one place.</p></div>
       <Link href={APPLICANT_HOME+'/jobs'} className="mt-5 inline-flex shrink-0 items-center gap-2 rounded-lg bg-white px-4 py-3 text-sm font-semibold text-[#0b203b] sm:mt-0">Explore jobs <ArrowRight size={16}/></Link>
     </section>
-    <section aria-label="Applicant summary" className="grid gap-4 sm:grid-cols-3">
+    {(documents.error||offers.error)&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">Could not refresh all dashboard counts. <button className="underline" onClick={()=>{documents.refresh();offers.refresh();}}>Retry</button></p>}
+    <section aria-label="Applicant summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {stats.map(({label,value,icon:Icon,href})=><Link key={href} href={APPLICANT_HOME+href} className={card+' group flex items-start justify-between gap-3 hover:border-blue-300'}><div><p className="text-sm font-medium text-slate-600">{label}</p><p className="mt-2 text-3xl font-bold text-slate-900">{value??'—'}</p></div><span className="rounded-lg bg-blue-50 p-3 text-blue-800 group-hover:bg-blue-100"><Icon size={22} aria-hidden="true"/></span></Link>)}
     </section>
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <section className={card+' space-y-4'}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Recent applications</h2><Link className={link+' text-sm'} href={APPLICANT_HOME+'/applications'}>View all →</Link></div><Alert message={applications.error}/>{applications.pending&&!applications.value&&<p role="status" className="text-sm text-slate-500">Loading applications…</p>}
         {applications.value?.data.length===0&&<div className="rounded-xl bg-slate-50 py-8 text-center"><ClipboardList className="mx-auto text-slate-400" size={32}/><p className="mt-3 font-semibold">Your journey starts here</p><p className="mx-3 mt-1 text-sm text-slate-500">Apply for a role to start tracking it here.</p><Link className={link+' mt-3 inline-block text-sm'} href={APPLICANT_HOME+'/jobs'}>Find an opportunity →</Link></div>}
-        {applications.value?.data.slice(0,4).map(a=><article key={a.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-3 last:border-0"><div className="min-w-0"><p className="break-words font-semibold">{a.jobTitle}</p><p className="mt-1 break-all text-xs text-slate-500">{a.reference} · {formatDate(a.submittedAt)}</p></div><StatusBadge status={a.status}/></article>)}
+        {applications.value?.data.slice(0,4).map(a=><article key={a.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-3 last:border-0"><div className="min-w-0"><p className="break-words font-semibold">{a.jobTitle}</p><p className="mt-1 break-all text-xs text-slate-500">{a.reference} · {formatDate(a.submittedAt)}</p></div><div className="flex items-center gap-2"><div className="flex flex-col items-end gap-1"><StatusBadge status={a.status}/>{a.onboardingState?<span className="text-xs text-blue-800">{onboardingLabel(a.onboardingState)}</span>:a.offerState?<span className="text-xs font-semibold text-emerald-800">{offerStateLabel(a.offerState)}</span>:a.recruitmentOutcome?<span className="text-xs text-blue-800">{a.recruitmentOutcome==='IN_PROGRESS'?(a.interviewStage||'Interview')+' · '+interviewLabel(a.interviewState||'READY_TO_SCHEDULE'):interviewLabel(a.recruitmentOutcome)}</span>:null}</div><Link className={link+' text-xs'} href={APPLICANT_HOME+'/applications?applicationId='+encodeURIComponent(a.id)}>View details →</Link></div></article>)}
       </section>
       <section className={card+' space-y-4'}><div className="flex items-center justify-between"><h2 className="text-lg font-bold">Profile completion</h2><UserRound size={20} className="text-blue-800"/></div>
         <Alert message={profile.error}/>{profile.pending&&!profile.value&&<p role="status">Loading profile…</p>}
@@ -295,7 +298,7 @@ export function DocumentsView(){
             {!doc.attached&&<button type="button" className={link} onClick={()=>{setNotice('');setReplacement(doc);}}>Replace</button>}
             {!doc.attached&&(confirm===doc.id? <><button type="button" className="font-semibold text-red-700" onClick={()=>void remove(doc.id)} disabled={Boolean(removing)}>{removing===doc.id?'Removing…':'Confirm removal'}</button><button type="button" className={link} onClick={()=>setConfirm('')}>Cancel</button></>:<button type="button" className="font-semibold text-red-700" onClick={()=>setConfirm(doc.id)}>Remove</button>)}</div>
         </article>)}
-        <PageNav page={page} change={setPage} busy={resource.pending} pagination={resource.value?.pagination}/>
+        <PageNav page={page} change={setPage} busy={resource.pending||Boolean(resource.error)} pagination={resource.value?.pagination}/>
       </section>
     </div>
   </>;
@@ -316,7 +319,7 @@ export function DashboardJobsView(){
       {jobs.status==='error'&&<><Alert message="Could not load open jobs."/><button className={secondary} onClick={jobs.retry}>Try again</button></>}
       {jobs.status==='ready' && jobs.jobs.length===0&&<p>No open jobs match your search.</p>}
       {jobs.jobs.map(job=><article key={job.id} className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 p-4 sm:p-5"><div className="flex min-w-0 flex-1 items-start gap-3"><span className="rounded-lg bg-blue-50 p-3 text-blue-800"><BriefcaseBusiness size={21}/></span><div className="min-w-0"><h2 className="break-words text-lg font-semibold">{job.title}</h2><p className="mt-1 text-sm text-slate-600">{job.department}</p><div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600"><span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1"><MapPin size={13}/>{job.location}</span><span className="rounded-full bg-slate-100 px-2.5 py-1">{job.employmentType}</span><span className="rounded-full bg-slate-100 px-2.5 py-1">{job.workMode}</span></div></div></div><Link href={applyPath(job.slug)} className={primary}>Apply Now <ArrowRight className="ml-2" size={16}/></Link></article>)}
-      <PageNav page={page} change={setPage} busy={jobs.status==='loading'} pagination={jobs.pagination ?? undefined}/>
+      <PageNav page={page} change={setPage} busy={jobs.status!=='ready'} pagination={jobs.pagination ?? undefined}/>
     </div>
   </>;
 }
@@ -394,7 +397,7 @@ export function ApplyView({job}: {job:PublicJob}) {
           {docs.value?.data.map(doc=><label key={doc.id} className="flex items-center gap-3 break-all rounded-lg border border-slate-200 p-3 text-sm">
             {doc.kind==='RESUME'?<input type="radio" name="selected-resume" checked={resume?.id===doc.id} onChange={()=>setResume(doc)}/>:<input type="checkbox" checked={supporting.some(d=>d.id===doc.id)} onChange={e=>{if(e.target.checked&&supporting.length>=9){setError('Select up to nine supporting files.');return;}setError('');setSupporting(current=>e.target.checked?[...current,doc]:current.filter(d=>d.id!==doc.id));}}/>}<span className="min-w-0 grow"><span className="block font-semibold">{doc.fileName}</span><span className="text-xs text-slate-500">{documentLabels[doc.kind]} · {Math.ceil(doc.sizeBytes/1024)} KB</span></span>
           </label>)}
-          <PageNav page={page} change={setPage} busy={docs.pending} pagination={docs.value?.pagination}/>
+          <PageNav page={page} change={setPage} busy={docs.pending||Boolean(docs.error)} pagination={docs.value?.pagination}/>
         </div>
         {supporting.length>0&&<section className="rounded-lg border p-3"><h3 className="text-sm font-semibold">Selected supporting files ({supporting.length}/9)</h3><ul className="mt-2 space-y-2">{supporting.map(doc=><li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 break-all text-sm"><span>{doc.fileName} · {documentLabels[doc.kind]}</span><button type="button" className={link} onClick={()=>setSupporting(current=>current.filter(d=>d.id!==doc.id))}>Remove from selection</button></li>)}</ul></section>}
         <div className="flex flex-wrap gap-3"><button type="button" className={secondary} onClick={()=>go(1)}>Back</button><button type="button" className={primary} disabled={!profileReady||!docsReady} onClick={()=>go(3)}>Review application</button></div>
@@ -415,6 +418,7 @@ export function ApplyView({job}: {job:PublicJob}) {
 export function ApplicationsView(){
   const [page,setPage]=useState(1);
   const [selected,setSelected]=useState('');
+  useEffect(()=>{const id=new URLSearchParams(window.location.search).get('applicationId');if(id)setSelected(id);},[]);
   const [detail,setDetail]=useState<ApplicationDetail>();
   const [detailError,setDetailError]=useState('');
   const [detailBusy,setDetailBusy]=useState(false);
@@ -433,7 +437,7 @@ export function ApplicationsView(){
       {data.pending&&!data.value&&<p role="status">Loading applications…</p>}
       {!data.pending&&!data.error&&data.value?.data.length===0&&<p>No applications yet. <Link href={APPLICANT_HOME+'/jobs'} className={link}>Browse open jobs</Link></p>}
       {data.value?.data.map(row=><article key={row.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-brandBorder pb-4"><div><h2 className="font-semibold">{row.jobTitle}</h2><p className="text-sm text-brandText-secondary">{row.reference} · Submitted {formatDate(row.submittedAt)}</p><div className="mt-2"><StatusBadge status={row.status}/>{row.recruitmentOutcome&&<span className="ml-2 text-xs font-semibold text-blue-800">{row.recruitmentOutcome==="IN_PROGRESS"?row.interviewStage+" · "+interviewLabel(row.interviewState||"READY_TO_SCHEDULE"):interviewLabel(row.recruitmentOutcome)}</span>}{row.offerState&&<span className="ml-2 text-xs font-semibold text-emerald-800">{offerStateLabel(row.offerState)}</span>}{row.onboardingState&&<span className="ml-2 text-xs font-semibold text-blue-800">{onboardingLabel(row.onboardingState)}</span>}</div></div><button className={secondary} type="button" aria-expanded={selected===row.id} onClick={()=>setSelected(current=>current===row.id?'':row.id)}>{selected===row.id?'Hide details':'View details'}</button></article>)}
-      <PageNav page={page} change={next=>{setSelected('');setPage(next);}} busy={data.pending} pagination={data.value?.pagination}/>
+      <PageNav page={page} change={next=>{setSelected('');setPage(next);}} busy={data.pending||Boolean(data.error)} pagination={data.value?.pagination}/>
       {selected&&<section className="space-y-2 rounded-xl bg-softblue-50 p-4 text-sm" aria-busy={detailBusy}>
         {detailBusy&&<p role="status">Loading application details…</p>}<Alert message={detailError}/>
         {detail&&<><h2 className="font-semibold">{detail.jobTitle} · {detail.reference}</h2><div className="flex flex-wrap items-center gap-2"><StatusBadge status={detail.status}/><span className="text-xs text-slate-500">Last updated {formatDate(detail.updatedAt)}</span></div><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline}/><ApplicantInterviewActions key={detail.id} detail={detail} onChange={setDetail}/><ApplicantOfferManagement key={detail.id} detail={detail} onChange={next=>{setDetail(next);data.refresh();}}/><ApplicantOnboardingManagement key={detail.id+String(detail.onboarding?.id??"none")} detail={detail} onChange={next=>{setDetail(next);data.refresh();}}/><PagedRecruitmentUpdates key={detail.recruitmentEvents?.[0]?.id??detail.id} detail={detail}/>

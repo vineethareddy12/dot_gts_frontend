@@ -73,7 +73,10 @@ export interface ApplicationDetail extends ApplicationSummary {
   history: ReviewHistory[];
   nextStatuses: ApplicationStatus[];
 }
+export const recruitmentStages = {IN_PROCESS:'Shortlisted in process',SELECTED:'Selected',OFFER_ISSUED:'Offer issued',OFFER_ACCEPTED:'Offer accepted',ONBOARDING_PENDING:'HR approval pending',ONBOARDED:'Onboarded'} as const;
+export type RecruitmentStage = keyof typeof recruitmentStages;
 export interface ApplicationsFilter {
+  stage?: RecruitmentStage | '';
   status?: ApplicationStatus | '';
   jobId?: string;
   search?: string;
@@ -111,9 +114,10 @@ export const adminApplications = {
   pipeline:(jobId:string,signal?:AbortSignal)=>apiClient.get<Payload<JobPipeline>>(base+'/jobs/'+encodeURIComponent(jobId)+'/pipeline',reads(signal)),
   savePipeline:(jobId:string,expectedVersion:number,rounds:{name:string}[])=>apiClient.put<Payload<JobPipeline>>(base+'/jobs/'+encodeURIComponent(jobId)+'/pipeline',{expectedVersion,rounds}),
   startPipeline:(id:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/pipeline/start',{}),
-  list: ({ status, jobId, search, page }: ApplicationsFilter, signal?: AbortSignal) => {
+  list: ({ status, stage, jobId, search, page }: ApplicationsFilter, signal?: AbortSignal) => {
     const params = pageQuery(page);
     if (status) params.set('status', status);
+    if (stage) params.set('stage', stage);
     if (jobId) params.set('jobId', jobId);
     if (search?.trim()) params.set('search', search.trim());
     return apiClient.get<ApplicationsPage<ApplicationSummary>>(base + '?' + params, reads(signal));

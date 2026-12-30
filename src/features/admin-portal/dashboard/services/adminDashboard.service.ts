@@ -20,19 +20,9 @@ interface BackendActivitiesRes {
 
 class AdminDashboardService {
   async getMetrics(): Promise<DashboardMetrics> {
-    try {
-      const res = await apiClient.get<BackendStatsRes>('/admin/dashboard/stats');
-      if (res?.data) return res.data;
-    } catch (err: any) {
-      console.warn('[DashboardService] Error fetching metrics:', err.message);
-    }
-
-    return {
-      totalAdmins: 1,
-      activeAdmins: 1,
-      totalAuditLogs: 0,
-      recentLoginsCount: 0,
-    };
+    const res=await apiClient.get<BackendStatsRes>('/admin/dashboard/stats',{cache:'no-store'});
+    if(!res?.data)throw new Error('Dashboard statistics unavailable.');
+    return res.data;
   }
 
   async getRecentActivities(page: number, kind: 'all' | 'logins' = 'all'): Promise<BackendActivitiesRes> {

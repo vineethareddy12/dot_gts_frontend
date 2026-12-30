@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { 
   Code2, 
@@ -31,6 +31,7 @@ export default function ServicesPage() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [page,setPage]=useState(1);
   const {data:catalog,loading,error,retry}=useSiteServices(page,activeCategory);
+  useEffect(()=>{if(!loading&&!error&&page>Math.max(1,catalog.pagination.totalPages))setPage(Math.max(1,catalog.pagination.totalPages));},[loading,error,page,catalog.pagination.totalPages]);
   const SERVICES_DATA=catalog.data;
   const bannerImg = COMPANY_AUTHENTIC_IMAGES.servicesArchitecture;
   const bannerSrc = bannerImg.src?.src || bannerImg.src;
@@ -290,7 +291,7 @@ export default function ServicesPage() {
               );
             })}
           </div>
-          <nav className="mt-8 flex flex-wrap items-center justify-center gap-4" aria-label="Service pages"><button className="rounded-lg border px-4 py-2" disabled={loading||page<=1} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page} of {catalog.pagination.totalPages||1}</span><button className="rounded-lg border px-4 py-2" disabled={loading||page>=catalog.pagination.totalPages} onClick={()=>setPage(p=>p+1)}>Next</button></nav>
+          <nav className="mt-8 flex flex-wrap items-center justify-center gap-4" aria-label="Service pages"><button className="rounded-lg border px-4 py-2" disabled={loading||error||page<=1} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page} of {catalog.pagination.totalPages||1} · {catalog.pagination.total} services</span><button className="rounded-lg border px-4 py-2" disabled={loading||error||page>=catalog.pagination.totalPages} onClick={()=>setPage(p=>p+1)}>Next</button></nav>
         </div>
       </section>
 

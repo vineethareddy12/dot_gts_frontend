@@ -52,6 +52,7 @@ const filters = [
   { name: 'All', label: 'All postings', icon: Briefcase, tone: 'bg-blue-50 text-blue-700' },
   { name: 'Draft', label: 'Drafts', icon: FileText, tone: 'bg-amber-50 text-amber-800' },
   { name: 'Published', label: 'Published', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-800' },
+  { name: 'Expired', label: 'Expired', icon: Clock3, tone: 'bg-rose-50 text-rose-800' },
   { name: 'Closed', label: 'Closed', icon: Clock3, tone: 'bg-slate-100 text-slate-700' },
 ];
 const inputClass = 'block w-full rounded-xl border border-brandBorder bg-white px-3 py-2 text-sm text-navy-950 focus:ring-2 focus:ring-primary';
@@ -68,6 +69,7 @@ export default function AdminJobsPage() {
   const [suggestions, setSuggestions] = useState<{ departments: string[]; locations: string[] }>({ departments: [], locations: [] });
   const [refreshCount, setRefreshCount] = useState(0);
   const [filter, setFilter] = useState('All');
+  useEffect(()=>{const requested=new URLSearchParams(window.location.search).get('status');const match=['Draft','Published','Expired','Closed'].find(s=>s.toLowerCase()===requested);if(match){setFilter(match);setPage(1);}},[]);
   const [search, setSearch] = useState('');
   const [facets, setFacets] = useState({ department: '', employment: '', mode: '', location: '', featured: '' });
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -185,7 +187,7 @@ export default function AdminJobsPage() {
       </div>
     </header>
 
-    {mode !== 'edit' && <div className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Posting status shortcuts">
+    {mode !== 'edit' && <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Posting status shortcuts">
       {filters.map(({ name, label, icon: Icon, tone }) => <button key={name} type="button" aria-pressed={filter === name}
         onClick={() => name === 'All' ? clearFilters() : setStatusFilter(name)} className={`rounded-2xl border bg-white p-4 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
         <span className={`mb-3 inline-flex rounded-lg p-2 ${tone}`}><Icon size={17} aria-hidden="true" /></span>

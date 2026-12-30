@@ -10,7 +10,7 @@ import { useAdminAuth } from '../auth/context/AdminAuthContext';
 import { AdminPager, emptyPage } from '../components/AdminPager';
 import { adminJobs, type AdminJobSummary } from '../jobs/adminJobs.service';
 import {
-  adminApplications, applicationStatuses, statusLabels,
+  adminApplications, applicationStatuses, statusLabels, recruitmentStages, type RecruitmentStage,
   type ApplicationDetail, type ApplicationStatus, type ApplicationSummary,
 } from './adminApplications.service';
 import ApplicationReview from './ApplicationReview';
@@ -99,6 +99,7 @@ function ApplicationsWorkspace() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<ApplicationStatus | ''>('');
+  const [stage,setStage]=useState<RecruitmentStage|''>('');
   const [job, setJob] = useState<JobChoice | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [bulk,setBulk]=useState<string[]>([]);
@@ -110,10 +111,14 @@ function ApplicationsWorkspace() {
   const requestNumber = useRef(0);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const jobId = job?.id;
-  useEffect(()=>{setBulk([]);setBulkNotice('');},[jobId,search,status,page]);
+  useEffect(()=>{setBulk([]);setBulkNotice('');},[jobId,search,status,stage,page]);
   const eligible=(row:ApplicationSummary)=>Boolean(jobId&&row.jobId===jobId&&row.status==='SHORTLISTED'&&row.recruitmentOutcome==='IN_PROGRESS'&&row.interviewPosition&&!row.interviewState);
   useEffect(()=>{
-    const id=new URLSearchParams(window.location.search).get('jobId');
+    const params=new URLSearchParams(window.location.search);
+    const statusParam=params.get('status');const stageParam=params.get('stage');
+    if(statusParam&&applicationStatuses.includes(statusParam as ApplicationStatus))setStatus(statusParam as ApplicationStatus);
+    if(stageParam&&Object.hasOwn(recruitmentStages,stageParam))setStage(stageParam as RecruitmentStage);
+    const id=params.get('jobId');
     if(!id)return;
     let active=true;adminJobs.get(id).then(j=>{if(active){setJob({id:j.id,title:j.title});setPage(1);}},()=>{});
     return()=>{active=false;};
@@ -130,7 +135,7 @@ function ApplicationsWorkspace() {
     setFailed(false);
     const timer = window.setTimeout(async () => {
       try {
-        const result = await adminApplications.list({ search, status, jobId, page }, controller.signal);
+        const result = await adminApplications.list({ search, status, stage, jobId, page }, controller.signal);
         if (controller.signal.aborted || requestNumber.current !== request) return;
         const last = Math.max(1, result.pagination.totalPages);
         if (page > last) { setPage(last); return; }
@@ -151,7 +156,7 @@ function ApplicationsWorkspace() {
       }
     }, 220);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [search, status, jobId, page, revision]);
+  }, [search, status, stage, jobId, page, revision]);
 
   const syncStatus = useCallback(({ id, status, updatedAt, interviewStage, interviewPosition, interviewState, recruitmentOutcome, offerState, onboardingState }: ApplicationDetail) => {
     refresh();
@@ -162,7 +167,7 @@ function ApplicationsWorkspace() {
     window.requestAnimationFrame(() => listHeading.current?.focus());
   }, []);
 
-  const filtersActive = Boolean(search.trim() || status || job);
+  const filtersActive = Boolean(search.trim() || status || stage || job);
   return <div className="space-y-6">
     <PageHeader title="Applications" subtitle="Review applications as submitted and record hiring decisions."
       breadcrumbs={[{ label: 'Admin', href: '/admin/dashboard' }, { label: 'Applications' }]}
@@ -175,7 +180,7 @@ function ApplicationsWorkspace() {
             <h2 ref={listHeading} tabIndex={-1} className="text-lg font-bold outline-none">Submitted applications</h2>
             <p className="mt-1 text-sm text-slate-600">Review a candidate’s submission, then move it through the review stages.</p>
           </div>
-          <div className="grid gap-3 border-b border-brandBorder p-5 md:grid-cols-3">
+          <div className="grid gap-3 border-b border-brandBorder p-5 md:grid-cols-2 xl:grid-cols-4">
             <label className="space-y-1 text-sm font-semibold">
               <span>Search</span>
               <span className="relative block">
@@ -191,10 +196,11 @@ function ApplicationsWorkspace() {
                 {applicationStatuses.map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}
               </select>
             </label>
+            <label className="space-y-1 text-sm font-semibold"><span>Recruitment stage</span><select className={inputClass} value={stage} onChange={e=>{setStage(e.target.value as RecruitmentStage|'');setPage(1);}}><option value="">All recruitment stages</option>{Object.entries(recruitmentStages).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
             <ApplicationJobFilter value={job} onChange={(value) => { setJob(value); setPage(1); }} />
           </div>
           {filtersActive && <div className="flex justify-end border-b border-brandBorder px-5 py-2">
-            <Button size="sm" variant="ghost" onClick={() => { setJob(null); setStatus(''); setSearch(''); setPage(1); }}>Clear filters</Button>
+            <Button size="sm" variant="ghost" onClick={() => { setJob(null); setStatus(''); setStage(''); setSearch(''); setPage(1); }}>Clear filters</Button>
           </div>}
           {bulkNotice&&<p role="status" className="bg-emerald-50 p-3 text-sm text-emerald-800">{bulkNotice}</p>}
           {jobId&&rows.some(r=>bulk.includes(r.id)&&eligible(r))&&<BulkInterviewPanel key={bulk.join(',')} jobId={jobId} rows={rows.filter(r=>bulk.includes(r.id)&&eligible(r))} onDone={()=>{setBulk([]);setBulkNotice('Interviews scheduled. Candidate portal notifications are available.');refresh();}}/>}
