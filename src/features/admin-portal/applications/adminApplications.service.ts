@@ -101,7 +101,7 @@ export const adminApplications = {
  generateOffer:(id:string,input:{requestId:string;designation:string;joiningDate:string;respondBy:string;revisionReason?:string;terms:{department:string;employmentType:string;compensationBasis:string;compensationAmount:number;location:string;workMode:string;probation:string;terms:string;signatoryName:string;signatoryDesignation:string;applicantAddress:string}})=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/generate',input),
  releaseOffer:(id:string,offerId:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/'+encodeURIComponent(offerId)+'/release',{}),
  withdrawOffer:(id:string,offerId:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/'+encodeURIComponent(offerId)+'/withdraw',{}),
- downloadOffer:(id:string,offerId:string)=>apiClient.getBlob(path(id)+'/offers/'+encodeURIComponent(offerId)+'/download',reads()),
+ downloadOffer:(id:string,offerId:string,signal?:AbortSignal)=>apiClient.getBlob(path(id)+'/offers/'+encodeURIComponent(offerId)+'/download',reads(signal)),
 
  recruitmentEvents:(id:string,page:number)=>apiClient.get<ApplicationsPage<RecruitmentEvent>>(path(id)+'/recruitment-events?'+pageQuery(page)),
  interviewHistory:(id:string,page:number)=>apiClient.get<ApplicationsPage<InterviewAppointment & {feedback?:string|null}>>(path(id)+'/interview-history?'+pageQuery(page)),

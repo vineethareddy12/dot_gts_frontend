@@ -1,4 +1,5 @@
 'use client';
+import {PrivateDocumentPreview} from '@/components/documents/PrivateDocumentPreview';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -236,10 +237,14 @@ async function rawBase64(file:File) {
   return btoa(raw);
 }
 
+function SavedDocumentPreview({doc}:{doc:ApplicantDocument}){
+ return <PrivateDocumentPreview fileName={doc.fileName} mimeType={doc.mimeType} href={api.download(doc.id)}/>;
+}
 function DocumentUploader({onUploaded,onlyResume=false,initialKind='RESUME',lockedKind=false}: {onUploaded:(d:ApplicantDocument)=>void;onlyResume?:boolean;initialKind?:DocumentKind;lockedKind?:boolean}) {
   const [kind,setKind]=useState<DocumentKind>(initialKind);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
+  const [selectedFile,setSelectedFile]=useState<File|null>(null);
   async function upload(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -252,7 +257,7 @@ function DocumentUploader({onUploaded,onlyResume=false,initialKind='RESUME',lock
     setBusy(true);
     try {
       const uploaded=await api.addDocument(kind,file.name,await rawBase64(file));
-      form.reset();
+      form.reset();setSelectedFile(null);
       onUploaded(uploaded.data);
     } catch(e) { setError(actionError(e,'Could not upload this document. Check its file type and contents.')); }
     finally { setBusy(false); }
@@ -260,7 +265,8 @@ function DocumentUploader({onUploaded,onlyResume=false,initialKind='RESUME',lock
   return <form onSubmit={upload} className="space-y-4 rounded-xl border border-dashed border-blue-300 bg-blue-50/60 p-5" aria-busy={busy}>
     <div className="flex items-center gap-3"><span className="rounded-lg bg-white p-2 text-blue-800"><FileText size={22}/></span><div><h3 className="text-sm font-semibold text-slate-900">Add a document</h3><p className="text-xs text-slate-600">Select a file and upload it securely</p></div></div><Alert message={error}/>
     {!onlyResume && <label className="block text-sm font-semibold">Document type<select className={field} value={kind} disabled={busy||lockedKind} onChange={e=>setKind(e.target.value as DocumentKind)}><option value="RESUME">Résumé / CV (PDF)</option>{supportingDocumentKinds.map(value=><option key={value} value={value}>{documentLabels[value]} (PDF, JPG, PNG)</option>)}</select></label>}
-    <label className="block text-sm font-semibold">{onlyResume ? 'Upload a résumé' : 'Choose a file'}<input name="file" required type="file" accept={kind==='RESUME' ? '.pdf,application/pdf' : '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'} className="mt-2 block w-full min-w-0 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold file:text-blue-800"/></label>
+    <label className="block text-sm font-semibold">{onlyResume ? 'Upload a résumé' : 'Choose a file'}<input name="file" required type="file" accept={kind==='RESUME' ? '.pdf,application/pdf' : '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'} className="mt-2 block w-full min-w-0 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold file:text-blue-800" onChange={e=>setSelectedFile(e.target.files?.[0]??null)}/></label>
+    {selectedFile&&<PrivateDocumentPreview key={selectedFile.name+selectedFile.lastModified} fileName={selectedFile.name} mimeType={selectedFile.type} file={selectedFile} label="Preview selected file"/>}
     <p className="text-xs text-brandText-secondary">Maximum 3 MB per file. Your documents are private.</p>
     <button className={primary} disabled={busy}>{busy ? 'Uploading…' : 'Upload'}</button>
   </form>;
@@ -294,7 +300,7 @@ export function DocumentsView(){
         {!resource.pending&&!resource.error&&resource.value?.data.length===0&&<p className="text-sm text-brandText-secondary">No documents uploaded yet.</p>}
         {resource.value?.data.map(doc=><article key={doc.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-brandBorder pb-3 text-sm">
           <div className="min-w-0"><p className="break-all font-semibold">{doc.fileName}</p><p className="text-xs text-brandText-secondary">{documentLabels[doc.kind]} · {Math.ceil(doc.sizeBytes/1024)} KB {doc.attached?' · Attached to an application':''}</p></div>
-          <div className="flex flex-wrap items-center gap-3"><a className={link} href={api.download(doc.id)}>Download</a>
+          <div className="flex flex-wrap items-center gap-3"><SavedDocumentPreview doc={doc}/><a className={link} href={api.download(doc.id)}>Download</a>
             {!doc.attached&&<button type="button" className={link} onClick={()=>{setNotice('');setReplacement(doc);}}>Replace</button>}
             {!doc.attached&&(confirm===doc.id? <><button type="button" className="font-semibold text-red-700" onClick={()=>void remove(doc.id)} disabled={Boolean(removing)}>{removing===doc.id?'Removing…':'Confirm removal'}</button><button type="button" className={link} onClick={()=>setConfirm('')}>Cancel</button></>:<button type="button" className="font-semibold text-red-700" onClick={()=>setConfirm(doc.id)}>Remove</button>)}</div>
         </article>)}
@@ -389,23 +395,23 @@ export function ApplyView({job}: {job:PublicJob}) {
       </>}
       {step===2&&<>
         <h2 className="text-lg font-bold">Select or upload documents</h2><p className="text-sm text-slate-600">Select one PDF résumé, any role-required certificates, and additional relevant supporting files (up to nine).</p>
-        <section className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm"><h3 className="text-sm font-semibold">Required documents</h3><p className={resume?'text-emerald-800':'text-amber-800'}>{resume?'✓':'○'} Résumé / CV: {resume?.fileName??'Not selected'}</p>{requirements.documentKinds.map(kind=><p key={kind} className={missingDocs.includes(kind)?'text-amber-800':'text-emerald-800'}>{missingDocs.includes(kind)?'○':'✓'} {kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]}</p>)}</section>
+        <section className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm"><h3 className="text-sm font-semibold">Required documents</h3><div className="flex flex-wrap items-center justify-between gap-2"><p className={resume?'text-emerald-800':'text-amber-800'}>{resume?'✓':'○'} Résumé / CV: {resume?.fileName??'Not selected'}</p>{resume&&<SavedDocumentPreview doc={resume}/>}</div>{requirements.documentKinds.map(kind=><p key={kind} className={missingDocs.includes(kind)?'text-amber-800':'text-emerald-800'}>{missingDocs.includes(kind)?'○':'✓'} {kind==='CERTIFICATE'?'Any certificate':documentLabels[kind]}</p>)}</section>
         <DocumentUploader onUploaded={doc=>{if(doc.kind==='RESUME')setResume(doc);else if(supporting.length<9)setSupporting(current=>[...current,doc]);if(page!==1)setPage(1);else docs.refresh();}}/>
         <Alert message={docs.error}/>{docs.error&&<button className={secondary} type="button" onClick={docs.refresh}>Try again</button>}
         <div className="space-y-2" aria-busy={docs.pending}><h3 className="text-sm font-semibold">Saved documents</h3>
           {docs.pending&&!docs.value&&<p role="status">Loading saved files…</p>}{docs.value?.data.length===0&&<p className="text-sm text-slate-600">No files uploaded yet.</p>}
-          {docs.value?.data.map(doc=><label key={doc.id} className="flex items-center gap-3 break-all rounded-lg border border-slate-200 p-3 text-sm">
+          {docs.value?.data.map(doc=><div key={doc.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 text-sm"><label className="flex flex-1 min-w-0 items-center gap-3 break-all">
             {doc.kind==='RESUME'?<input type="radio" name="selected-resume" checked={resume?.id===doc.id} onChange={()=>setResume(doc)}/>:<input type="checkbox" checked={supporting.some(d=>d.id===doc.id)} onChange={e=>{if(e.target.checked&&supporting.length>=9){setError('Select up to nine supporting files.');return;}setError('');setSupporting(current=>e.target.checked?[...current,doc]:current.filter(d=>d.id!==doc.id));}}/>}<span className="min-w-0 grow"><span className="block font-semibold">{doc.fileName}</span><span className="text-xs text-slate-500">{documentLabels[doc.kind]} · {Math.ceil(doc.sizeBytes/1024)} KB</span></span>
-          </label>)}
+          </label><SavedDocumentPreview doc={doc}/></div>)}
           <PageNav page={page} change={setPage} busy={docs.pending||Boolean(docs.error)} pagination={docs.value?.pagination}/>
         </div>
-        {supporting.length>0&&<section className="rounded-lg border p-3"><h3 className="text-sm font-semibold">Selected supporting files ({supporting.length}/9)</h3><ul className="mt-2 space-y-2">{supporting.map(doc=><li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 break-all text-sm"><span>{doc.fileName} · {documentLabels[doc.kind]}</span><button type="button" className={link} onClick={()=>setSupporting(current=>current.filter(d=>d.id!==doc.id))}>Remove from selection</button></li>)}</ul></section>}
+        {supporting.length>0&&<section className="rounded-lg border p-3"><h3 className="text-sm font-semibold">Selected supporting files ({supporting.length}/9)</h3><ul className="mt-2 space-y-2">{supporting.map(doc=><li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 break-all text-sm"><span>{doc.fileName} · {documentLabels[doc.kind]}</span><SavedDocumentPreview doc={doc}/><button type="button" className={link} onClick={()=>setSupporting(current=>current.filter(d=>d.id!==doc.id))}>Remove from selection</button></li>)}</ul></section>}
         <div className="flex flex-wrap gap-3"><button type="button" className={secondary} onClick={()=>go(1)}>Back</button><button type="button" className={primary} disabled={!profileReady||!docsReady} onClick={()=>go(3)}>Review application</button></div>
       </>}
       {step===3&&<form onSubmit={submit} aria-busy={busy} className="space-y-5">
         <h2 className="text-lg font-bold">Review and submit</h2><p className="text-sm text-slate-600">Review the exact profile and files you are sending to GTSInfo recruitment for {job.title}.</p>
         {p&&<ProfileSnapshot profile={p}/>}
-        <section className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm"><h3 className="text-sm font-semibold">Attached files</h3><p className="mt-2 break-all">Résumé: {resume?.fileName}</p><ul className="mt-2 space-y-1">{supporting.map(doc=><li key={doc.id} className="break-all">{documentLabels[doc.kind]}: {doc.fileName}</li>)}</ul></section>
+        <section className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm"><h3 className="text-sm font-semibold">Attached files</h3><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><p className="break-all">Résumé: {resume?.fileName}</p>{resume&&<SavedDocumentPreview doc={resume}/>}</div><ul className="mt-2 space-y-2">{supporting.map(doc=><li key={doc.id} className="flex flex-wrap items-center justify-between gap-2"><span className="break-all">{documentLabels[doc.kind]}: {doc.fileName}</span><SavedDocumentPreview doc={doc}/></li>)}</ul></section>
         <p className="rounded-xl bg-blue-50 p-4 text-sm leading-relaxed">Your profile and selected documents are used to assess this application. Authorized recruitment staff may access this submission. Later profile or document changes will not alter your submitted record.</p>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)} className="mt-1"/> I acknowledge how my information and documents will be used for recruitment.</label>
         <div className="flex flex-wrap gap-3"><button type="button" className={secondary} disabled={busy} onClick={()=>go(2)}>Back to documents</button><button className={primary} disabled={busy||blocked||!ack||!profileReady||!docsReady}>{busy?'Submitting…':'Submit application'}</button></div>
@@ -442,7 +448,7 @@ export function ApplicationsView(){
         {detailBusy&&<p role="status">Loading application details…</p>}<Alert message={detailError}/>
         {detail&&<><h2 className="text-sm font-semibold">{detail.jobTitle} · {detail.reference}</h2><div className="flex flex-wrap items-center gap-2"><StatusBadge status={detail.status}/><span className="text-xs text-slate-500">Last updated {formatDate(detail.updatedAt)}</span></div><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline} offer={detail.offer} onboarding={detail.onboarding}/><ApplicantInterviewActions key={detail.id} detail={detail} onChange={setDetail}/><ApplicantOfferManagement key={detail.id} detail={detail} onChange={next=>{setDetail(next);data.refresh();}}/><ApplicantOnboardingManagement key={detail.id+String(detail.onboarding?.id??"none")} detail={detail} onChange={next=>{setDetail(next);data.refresh();}}/><PagedRecruitmentUpdates key={detail.recruitmentEvents?.[0]?.id??detail.id} detail={detail}/>
           {detail.profile&&<><h3 className="text-sm font-semibold">Submitted profile</h3><ProfileSnapshot profile={detail.profile}/></>}
-          <ul className="space-y-1">{detail.documents.map(doc=><li key={doc.id}><a className={link} href={api.download(doc.id)}>{doc.fileName}</a> <span className="text-xs text-slate-500">· {documentLabels[doc.kind]}</span></li>)}</ul></>}
+          <section aria-label="Submitted documents" className="space-y-2"><h3 className="text-sm font-semibold">Submitted documents</h3><ul className="space-y-2">{detail.documents.map(doc=><li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3"><div className="min-w-0"><p className="break-all font-semibold">{doc.fileName}</p><span className="text-xs text-slate-500">{documentLabels[doc.kind]}</span></div><div className="flex flex-wrap gap-2 items-center"><SavedDocumentPreview doc={doc}/><a className={link} href={api.download(doc.id)}>Download</a></div></li>)}</ul></section></>}
       </section>}
     </div>
   </>;
