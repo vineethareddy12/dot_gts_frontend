@@ -25,6 +25,11 @@ function candidateResource(method: string, segments: string[]) {
     }
   }
   if (!id || !ID.test(id)) return undefined;
+  if(segments.length===3 && page==='applications' && action==='offers' && method==='GET')return {path:'/applications/'+id+'/offers',paged:true};
+  if(segments.length===5 && page==='applications' && action==='offers' && ID.test(segments[3])){
+    if(segments[4]==='download' && method==='GET') return {path:'/applications/'+id+'/offers/'+segments[3]+'/download',download:true};
+    if(segments[4]==='respond' && method==='POST') return {path:'/applications/'+id+'/offers/'+segments[3]+'/respond'};
+  }
   if(segments.length===3 && page==='applications' && action==='recruitment-events' && method==='GET')return {path:'/applications/'+id+'/recruitment-events',paged:true};
   if (segments.length===5 && page==='applications' && action==='interviews' && ID.test(segments[3]) && segments[4]==='respond' && method==='POST') return {path:'/applications/'+id+'/interviews/'+segments[3]+'/respond'};
   if (segments.length === 2 && page === 'documents' && method === 'DELETE') return { path: '/documents/' + id };

@@ -1,3 +1,4 @@
+import type { OfferRecord } from '@/features/applicant-portal/applications/OfferSummary';
 import type { ApplicationPipeline, InterviewAppointment, RecruitmentEvent } from '@/features/applicant-portal/applications/RecruitmentTimeline';
 import type { EmploymentEntry } from '@/features/applicant-portal/applications/workspace-api';
 import type { ApplicationRequirements, DocumentKind } from '@/features/applicant-portal/applications/applicationRequirements';
@@ -22,7 +23,7 @@ export interface ApplicationSummary {
   fullName: string;
   email: string;
   interviewStage?: string | null;
-  interviewPosition?:number|null; interviewState?:string|null; recruitmentOutcome?:string|null;
+  interviewPosition?:number|null; interviewState?:string|null; recruitmentOutcome?:string|null;offerState?:string|null;
   submittedAt: string;
   updatedAt: string;
 }
@@ -63,7 +64,7 @@ export interface ReviewHistory {
 }
 export interface ApplicationDetail extends ApplicationSummary {
   profile: SubmittedProfile;
-  pipeline?: ApplicationPipeline | null;
+  pipeline?: ApplicationPipeline | null; offer?:OfferRecord|null;
   recruitmentEvents?:RecruitmentEvent[]; interviewHistory?:Array<InterviewAppointment & {feedback?:string|null}>;
   requirements?: ApplicationRequirements;
   documents: SubmittedDocument[];
@@ -84,9 +85,15 @@ const base = '/admin/applications';
 const path = (id: string) => base + '/' + encodeURIComponent(id);
 const pageQuery = (page: number) => new URLSearchParams({ page: String(page), pageSize: '10' });
 const reads = (signal?: AbortSignal): RequestInit => ({ cache: 'no-store', signal });
-export type JobPipeline={id:string;title:string;version:number;createdAt:string|null;rounds:{name:string}[];counts:Partial<Record<ApplicationStatus,number>>;interviewProcesses:number;recruitmentCounts?:Record<string,number>};
+export type JobPipeline={id:string;title:string;version:number;createdAt:string|null;rounds:{name:string}[];counts:Partial<Record<ApplicationStatus,number>>;interviewProcesses:number;recruitmentCounts?:Record<string,number>;offerCounts?:Record<string,number>};
 export type InterviewSchedule={requestId:string;roundPosition:number;replacesId:string|null;scheduledAt:string;durationMinutes:number;timezone:string;mode:'ONLINE'|'IN_PERSON'|'TELEPHONE';location:string;interviewer:string;instructions:string};
 export const adminApplications = {
+ offers:(id:string,page:number)=>apiClient.get<ApplicationsPage<OfferRecord>>(path(id)+'/offers?'+pageQuery(page)),
+ createOffer:(id:string,input:{requestId:string;designation:string;joiningDate:string;respondBy:string;annualCtc:number|null;fileName:string;contentBase64:string})=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers',input),
+ releaseOffer:(id:string,offerId:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/'+encodeURIComponent(offerId)+'/release',{}),
+ withdrawOffer:(id:string,offerId:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/'+encodeURIComponent(offerId)+'/withdraw',{}),
+ downloadOffer:(id:string,offerId:string)=>apiClient.getBlob(path(id)+'/offers/'+encodeURIComponent(offerId)+'/download',reads()),
+
  recruitmentEvents:(id:string,page:number)=>apiClient.get<ApplicationsPage<RecruitmentEvent>>(path(id)+'/recruitment-events?'+pageQuery(page)),
  interviewHistory:(id:string,page:number)=>apiClient.get<ApplicationsPage<InterviewAppointment & {feedback?:string|null}>>(path(id)+'/interview-history?'+pageQuery(page)),
  scheduleInterview:(id:string,schedule:InterviewSchedule)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/interviews',schedule),
