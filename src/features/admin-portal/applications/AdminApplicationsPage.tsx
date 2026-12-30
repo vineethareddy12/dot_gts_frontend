@@ -116,6 +116,7 @@ function ApplicationsWorkspace() {
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     const statusParam=params.get('status');const stageParam=params.get('stage');
+    const requested=params.get('applicationId');if(requested&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requested))setSelectedId(requested);
     if(statusParam&&applicationStatuses.includes(statusParam as ApplicationStatus))setStatus(statusParam as ApplicationStatus);
     if(stageParam&&Object.hasOwn(recruitmentStages,stageParam))setStage(stageParam as RecruitmentStage);
     const id=params.get('jobId');

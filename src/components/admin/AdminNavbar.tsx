@@ -12,7 +12,7 @@ import {
   ChevronDown,
   UserCircle,
   KeyRound,
-  ShieldCheck, Menu, X, Mail, Globe2
+  ShieldCheck, Menu, X, Mail, Globe2, CalendarClock
 } from 'lucide-react';
 import Logo from '@/components/common/Logo';
 import { useAdminAuth } from '@/features/admin-portal/auth/context/AdminAuthContext';
@@ -38,6 +38,7 @@ export function AdminNavbar() {
     {label:'Jobs',href:'/admin/jobs',icon:Briefcase},
     {label:'Applicants',href:'/admin/applicants',icon:UserCircle},
     {label:'Applications',href:'/admin/applications',icon:ClipboardList},
+    ...((user?.role==='SUPER_ADMIN'||user?.role==='HR_MANAGER'||user?.role==='RECRUITER')?[{label:'Interviews',href:'/admin/interviews',icon:CalendarClock}]:[]),
     ...((user?.role==='SUPER_ADMIN'||user?.role==='HR_MANAGER')?[{label:'Enquiries',href:'/admin/enquiries',icon:Mail}]:[]),
     ...(user?.role==='SUPER_ADMIN'?[{label:'Website Content',href:'/admin/content',icon:Globe2}]:[])
   ];
@@ -111,14 +112,14 @@ export function AdminNavbar() {
     <header className="admin-topbar">
       <div className="admin-topbar-inner">
         <div className="flex min-w-0 shrink-0 items-center gap-2.5">
-          <button type="button" className="admin-mobile-trigger xl:hidden" aria-label={mobileNavOpen?'Close admin navigation':'Open admin navigation'} aria-expanded={mobileNavOpen} aria-controls="admin-mobile-navigation" onClick={()=>{setMobileNavOpen(v=>!v);setIsMenuOpen(false);}}>{mobileNavOpen?<X size={20}/>:<Menu size={20}/>}</button>
+          <button type="button" className="admin-mobile-trigger 2xl:hidden" aria-label={mobileNavOpen?'Close admin navigation':'Open admin navigation'} aria-expanded={mobileNavOpen} aria-controls="admin-mobile-navigation" onClick={()=>{setMobileNavOpen(v=>!v);setIsMenuOpen(false);}}>{mobileNavOpen?<X size={20}/>:<Menu size={20}/>}</button>
           <Link href="/admin/dashboard" aria-label="GTSInfo Admin dashboard" className="flex shrink-0 items-center gap-2 focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md">
             <Logo asLink={false} size="sm"/>
             <span className="hidden sm:block text-[10px] leading-tight font-bold tracking-[.09em] text-slate-500 uppercase">Admin<br/>portal</span>
           </Link>
         </div>
-        <nav aria-label="Admin navigation" className="hidden xl:flex items-center justify-center gap-0.5 min-w-0 flex-1">{navLinks()}</nav>
-        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-600 xl:hidden sm:text-sm">{activeLabel}</span>
+        <nav aria-label="Admin navigation" className="hidden 2xl:flex items-center justify-center gap-0.5 min-w-0 flex-1">{navLinks()}</nav>
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-600 2xl:hidden sm:text-sm">{activeLabel}</span>
 
         {/* Right: Administrator Account Menu */}
         <div className="flex shrink-0 items-center gap-2">
@@ -211,7 +212,7 @@ export function AdminNavbar() {
         </div>
       </div>
 
-      {mobileNavOpen&&<nav id="admin-mobile-navigation" aria-label="Admin navigation" className="admin-mobile-nav xl:hidden">{navLinks()}</nav>}
+      {mobileNavOpen&&<nav id="admin-mobile-navigation" aria-label="Admin navigation" className="admin-mobile-nav 2xl:hidden">{navLinks()}</nav>}
       {/* Profile & Security Modal */}
       <Modal
         open={isProfileOpen}
