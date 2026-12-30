@@ -87,7 +87,7 @@ export async function getApplicantForDashboard(cookie?: string) {
 }
 
 export async function applicantResourceUpstream(path: string, opts: { method: string; cookie: string; origin?: string; body?: string }) {
-  if (!COOKIE_VALUE.test(opts.cookie) || !/^\/(?:profile|documents|applications)(?:[/?]|$)/.test(path)) {
+  if (!COOKIE_VALUE.test(opts.cookie) || !/^\/(?:profile|documents|applications|offers)(?:[/?]|$)/.test(path)) {
     throw new Error('Invalid applicant resource');
   }
   const headers = new Headers({ Accept: 'application/json' });
