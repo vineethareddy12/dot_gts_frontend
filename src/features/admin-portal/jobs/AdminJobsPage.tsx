@@ -189,7 +189,7 @@ export default function AdminJobsPage() {
 
     {mode !== 'edit' && <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Posting status shortcuts">
       {filters.map(({ name, label, icon: Icon, tone }) => <button key={name} type="button" aria-pressed={filter === name}
-        onClick={() => name === 'All' ? clearFilters() : setStatusFilter(name)} className={`rounded-xl border bg-white p-3.5 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
+        onClick={() => setStatusFilter(name)} className={`rounded-xl border bg-white p-3.5 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
         <span className={`mb-2 inline-flex rounded-lg p-2 ${tone}`}><Icon size={17} aria-hidden="true" /></span>
         <span className="block text-2xl font-bold tabular-nums text-navy-950">{listState === 'ready' ? count(name) : '—'}</span>
         <span className="mt-0.5 block text-sm font-medium text-slate-600">{label}</span>
@@ -270,15 +270,21 @@ export default function AdminJobsPage() {
 
     <section id="vacancy-list" className="scroll-mt-24 overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-sm" aria-label="Vacancy list">
       <div className="px-5 pt-5"><h2 ref={listHeading} tabIndex={-1} className="text-lg font-bold text-navy-950">Vacancy list</h2><p className="mt-0.5 text-sm text-slate-600">{mode === 'edit' ? 'Your existing postings stay visible here. Save or cancel the form before opening another job.' : 'Find a posting or open it to manage its visibility.'}</p></div>
-      <div className="flex flex-wrap items-end gap-3 border-b border-brandBorder p-5">
-        <label className="flex-1 min-w-52 space-y-1 text-sm font-semibold"><span>Search jobs</span>
+      <div className="border-b border-brandBorder px-5 pt-4 pb-3">
+        <p id="job-status-filter-label" className="mb-2 text-sm font-semibold text-navy-950">Job status</p>
+        <div role="group" aria-labelledby="job-status-filter-label" className="flex flex-wrap gap-2">
+          {(['All', 'Draft', 'Published', 'Closed', 'Expired'] as const).map((name) => (
+            <button key={name} type="button" aria-pressed={filter === name} onClick={() => setStatusFilter(name)}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${filter === name ? 'border-primary bg-blue-50 text-blue-800 ring-1 ring-primary' : 'border-brandBorder bg-white text-slate-700 hover:border-blue-400 hover:bg-slate-50'}`}>
+              {name === 'All' ? 'All jobs' : name}
+              <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${filter === name ? 'bg-blue-100 text-blue-900' : 'bg-slate-100 text-slate-600'}`}>{listState === 'ready' ? count(name) : '—'}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-end gap-3 border-b border-brandBorder px-5 py-4">
+        <label className="flex-1 min-w-0 space-y-1 text-sm font-semibold"><span>Search jobs</span>
           <span className="relative block"><Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500" /><input className={`${inputClass} pl-9`} type="search" maxLength={150} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Title, skill, department, or location" /></span>
-        </label>
-        <label className="space-y-1 text-sm font-semibold"><span>Visibility</span>
-          <select className={inputClass} value={filter} onChange={(event) => event.target.value === 'All' ? clearFilters() : setStatusFilter(event.target.value)}>
-            <option value="All">All ({counts.all})</option>
-            {['Draft', 'Published', 'Expired', 'Closed'].map((name) => <option key={name} value={name}>{name} ({count(name)})</option>)}
-          </select>
         </label>
       </div>
       <div className="grid gap-3 border-b border-brandBorder px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">
