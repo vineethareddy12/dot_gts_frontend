@@ -98,7 +98,7 @@ export const adminApplications = {
 
  offers:(id:string,page:number,signal?:AbortSignal)=>apiClient.get<ApplicationsPage<OfferRecord>>(path(id)+'/offers?'+pageQuery(page),reads(signal)),
  createOffer:(id:string,input:{requestId:string;designation:string;joiningDate:string;respondBy:string;annualCtc:number|null;fileName:string;contentBase64:string;revisionReason?:string})=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers',input),
- generateOffer:(id:string,input:{requestId:string;designation:string;joiningDate:string;respondBy:string;revisionReason?:string;terms:{department:string;employmentType:string;compensationBasis:string;compensationAmount:number;location:string;workMode:string;probation:string;terms:string;signatoryName:string;signatoryDesignation:string;applicantAddress:string}})=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/generate',input),
+ issueUploadedOffer:(id:string,input:{requestId:string;designation:string;joiningDate:string;respondBy:string;annualCtc:number|null;fileName:string;contentBase64:string;revisionReason?:string})=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/issue-upload',input),
  releaseOffer:(id:string,offerId:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/'+encodeURIComponent(offerId)+'/release',{}),
  withdrawOffer:(id:string,offerId:string)=>apiClient.post<Payload<ApplicationDetail>>(path(id)+'/offers/'+encodeURIComponent(offerId)+'/withdraw',{}),
  downloadOffer:(id:string,offerId:string,signal?:AbortSignal)=>apiClient.getBlob(path(id)+'/offers/'+encodeURIComponent(offerId)+'/download',reads(signal)),

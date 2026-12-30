@@ -20,8 +20,8 @@ import {
 } from './adminApplications.service';
 import { ApplicationBadge, formatApplicationDate } from './applicationPresentation';
 
-type ReviewTab = 'submission' | 'notes' | 'history';
-const tabLabels: Record<ReviewTab, string> = { submission: 'Submission', notes: 'Internal notes', history: 'Status history' };
+type ReviewTab = 'submission' | 'offers' | 'notes' | 'history';
+const tabLabels: Record<ReviewTab, string> = { submission: 'Submission', offers: 'Offers & onboarding', notes: 'Internal notes', history: 'Status history' };
 const statusAction: Partial<Record<ApplicationStatus, string>> = {
   UNDER_REVIEW: 'Start review', SHORTLISTED: 'Shortlist application', REJECTED: 'Reject application',
 };
@@ -150,7 +150,7 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
               onClick={() => setTab(value)}>{tabLabels[value]}</Button>,
           )}
         </div>
-        {tab==='submission'&&<div className="grid items-start gap-4 p-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)]"><div className="min-w-0"><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline} offer={detail.offer} onboarding={detail.onboarding}/>{detail.status==='SHORTLISTED'&&!detail.pipeline&&<div className="mt-3 flex flex-wrap gap-2"><Button type="button" loading={saving} onClick={()=>void startPipeline()}>Start interview process</Button><Link className="rounded-lg border px-3 py-2 text-sm font-semibold" href="/admin/jobs">Configure job pipeline</Link></div>}</div><div className="min-w-0 space-y-3"><InterviewManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/><AdminOfferManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/><AdminOnboardingManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/></div></div>}
+        {tab==='submission'&&<div className="grid items-start gap-4 p-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)]"><div className="min-w-0"><RecruitmentTimeline status={detail.status} pipeline={detail.pipeline} offer={detail.offer} onboarding={detail.onboarding}/>{detail.status==='SHORTLISTED'&&!detail.pipeline&&<div className="mt-3 flex flex-wrap gap-2"><Button type="button" loading={saving} onClick={()=>void startPipeline()}>Start interview process</Button><Link className="rounded-lg border px-3 py-2 text-sm font-semibold" href="/admin/jobs">Configure job pipeline</Link></div>}</div><div className="min-w-0 space-y-3"><InterviewManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/>{detail.pipeline?.outcome==='SELECTED'&&<section className="rounded-xl border bg-blue-50 p-4"><h3 className="text-sm font-semibold">Offer letter</h3><p className="mt-1 text-sm text-slate-700">{detail.offer?(detail.offer.state==='DRAFT'?'Private draft — not visible to the applicant':detail.offer.state==='RELEASED'?'Issued — waiting for the applicant’s response':'Current offer: '+detail.offer.state.toLowerCase()):'Selected — awaiting offer preparation'}</p><Button type="button" className="mt-3" onClick={()=>setTab('offers')}>Manage offer & onboarding</Button></section>}</div></div>}
         {tab === 'submission' && <div className="grid gap-5 p-5 lg:grid-cols-2">
           <section aria-label="Submitted profile" className="min-w-0 space-y-3">
             <h3 className="text-sm font-bold">Submitted profile</h3>
@@ -195,6 +195,7 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
             </ul> : <p className="text-sm text-slate-600">No documents were submitted.</p>}
           </section>
         </div>}
+        {tab==='offers'&&<div className="space-y-4 p-4 sm:p-5">{detail.pipeline?.outcome!=='SELECTED'?<p className="rounded-lg border bg-slate-50 p-4 text-sm text-slate-600">Finalize the candidate's selection after all interview rounds before preparing an offer letter.</p>:<><AdminOfferManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/><AdminOnboardingManagement key={detail.id} detail={detail} onChange={data=>{setDetail(data);onStatusChange(data);}}/></>}</div>}
         {tab === 'notes' && <InternalNotes id={id} />}
         {tab === 'history' && <StatusHistory id={id} revision={historyRevision} />}
       </>}

@@ -9,7 +9,7 @@ const primary='rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white 
 export default function ApplicantOfferManagement({detail,onChange}:{detail:ApplicationDetail;onChange:(d:ApplicationDetail)=>void}){
  const offer=detail.offer;const [action,setAction]=useState<'ACCEPT'|'DECLINE'|null>(null),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[history,setHistory]=useState(false),[page,setPage]=useState(1),[rows,setRows]=useState<Awaited<ReturnType<typeof api.offers>>|null>(null);
  useLiveRefresh(async signal=>{const r=await api.offers(detail.id,page,signal);if(!signal.aborted)setRows(r);},{enabled:history&&!busy,key:detail.id+':'+page,pauseOnInput:true});
- if(!offer)return null;
+ if(!offer)return detail.pipeline?.outcome==='SELECTED'?<section className="rounded-xl border border-blue-200 bg-blue-50 p-4"><h2 className="text-lg font-bold">Awaiting offer letter</h2><p className="mt-1 text-sm text-slate-700">You have been selected. The recruitment team is preparing your offer. When it is issued, the PDF will appear here and under My Offers, and you will receive an email.</p></section>:null;
  const canRespond=offer.state==='RELEASED'&&!offer.expired;
  const respond=async()=>{if(!action||busy)return;setBusy(true);setError('');try{const r=await api.respondOffer(detail.id,offer.id,action,note);onChange(r.data);setAction(null);setRows(null);setHistory(false);}catch(e){setError(e instanceof Error?e.message:'Could not record your response.');}finally{setBusy(false);}};
  const load=async(next:number)=>{setBusy(true);setError('');try{setRows(await api.offers(detail.id,next));setPage(next);setHistory(true);}catch{setError('Could not fetch offer history.');}finally{setBusy(false);}};
