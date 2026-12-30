@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState, type FormEvent, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { PageHeader } from '@/components/ui';
 import JobPipelineEditor from './JobPipelineEditor';
 import { ArrowUpRight, Briefcase, CheckCircle2, Clock3, FileText, MapPin, Plus, Search } from 'lucide-react';
 import { DepartmentSelect } from '../employees/components/DepartmentSelect';
@@ -59,7 +61,21 @@ const inputClass = 'block w-full rounded-xl border border-brandBorder bg-white p
 const outline = 'rounded-xl border border-brandBorder bg-white px-4 py-2 text-sm font-semibold text-navy-950 hover:border-primary disabled:opacity-50';
 const primary = 'rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50';
 
-export default function AdminJobsPage() {
+export default function AdminJobsPage({ view = 'list', jobId, returnStatus, saved }: {
+  view?: 'list' | 'new' | 'edit' | 'preview'; jobId?: string; returnStatus?: string; saved?: string;
+} = {}) {
+  const router = useRouter();
+  const isList = view === 'list';
+  const isEditor = view === 'new' || view === 'edit';
+  const validReturn = ['draft','published','closed','expired'].includes(returnStatus ?? '') ? returnStatus : '';
+  const listHref = '/admin/jobs' + (validReturn ? '?status=' + validReturn : '');
+  const detailHref = (id: string, action: 'edit' | 'preview', message?: string) => {
+    const query = new URLSearchParams();
+    const status = isList && filter !== 'All' ? filter.toLowerCase() : validReturn;
+    if (status) query.set('returnStatus', status);
+    if (message) query.set('saved', message);
+    return '/admin/jobs/' + encodeURIComponent(id) + '/' + action + (query.size ? '?' + query.toString() : '');
+  };
   const { isAuthenticated, isLoading } = useAdminAuth();
   const [jobs, setJobs] = useState<AdminJobSummary[]>([]);
   const [listState, setListState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -74,15 +90,16 @@ export default function AdminJobsPage() {
   const [facets, setFacets] = useState({ department: '', employment: '', mode: '', location: '', featured: '' });
   const listHeading = useRef<HTMLHeadingElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
-  const [mode, setMode] = useState<'closed' | 'edit' | 'preview'>('closed');
+  const [detailLoading, setDetailLoading] = useState(Boolean(jobId));
+  const [detailRevision, setDetailRevision] = useState(0);
   const [active, setActive] = useState<AdminJob | null>(null);
   const [editor, setEditor] = useState<Editor>(blank);
   const [busy, setBusy] = useState(false);
   const [alert, setAlert] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(saved === 'draft' ? 'Draft saved. It is not visible on Careers.' : saved === 'changes' ? 'Changes saved.' : '');
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !isList) return;
     let current = true;
     setListState('loading');
     const timer = window.setTimeout(() => {
@@ -106,11 +123,24 @@ export default function AdminJobsPage() {
       }, () => { if (current) { setJobs([]); setListState('error'); } });
     }, 200);
     return () => { current = false; window.clearTimeout(timer); };
-  }, [isAuthenticated, refreshCount, page, filter, search, facets]);
+  }, [isAuthenticated, isList, refreshCount, page, filter, search, facets]);
 
   useEffect(() => {
-    if (mode === 'preview') previewHeading.current?.focus();
-  }, [mode, active?.id]);
+    if (!isAuthenticated || !jobId || isList) return;
+    let current = true;
+    setDetailLoading(true);
+    setAlert('');
+    adminJobs.get(jobId).then(data => {
+      if (current) { setActive(data); setEditor(toEditor(data)); setDetailLoading(false); }
+    }, err => {
+      if (current) { setActive(null); setDetailLoading(false); setAlert(err instanceof Error ? err.message : 'Could not open the vacancy.'); }
+    });
+    return () => { current = false; };
+  }, [isAuthenticated, jobId, isList, detailRevision]);
+
+  useEffect(() => {
+    if (view === 'preview' && active) previewHeading.current?.focus({preventScroll:true});
+  }, [view, active?.id]);
 
   if (isLoading) return <p role="status">Loading administrator session…</p>;
   if (!isAuthenticated) return <p>Sign in as an administrator to manage job postings.</p>;
@@ -124,33 +154,19 @@ export default function AdminJobsPage() {
     setFacets((previous) => ({ ...previous, [key]: value }));
     setPage(1);
   };
-  const backToList = () => {
-    setMode('closed');
-    requestAnimationFrame(() => listHeading.current?.focus());
-  };
+  const backToList = () => router.push(listHref);
   const setField = <K extends keyof Editor>(key: K, value: Editor[K]) =>
     setEditor((previous) => ({ ...previous, [key]: value }));
   const resetFeedback = () => { setAlert(''); setNotice(''); };
-  const newDraft = () => { resetFeedback(); setActive(null); setEditor(blank()); setMode('edit'); };
-  const open = async (job: AdminJobSummary, next: 'edit' | 'preview') => {
-    resetFeedback();
-    setBusy(true);
-    try {
-      const data = await adminJobs.get(job.id);
-      setActive(data); setEditor(toEditor(data)); setMode(next);
-    } catch (err) {
-      setAlert(err instanceof Error ? err.message : 'Could not open the vacancy.');
-    } finally { setBusy(false); }
-  };
+  const newDraft = () => router.push('/admin/jobs/new' + (filter !== 'All' ? '?returnStatus=' + filter.toLowerCase() : ''));
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy || (view === 'edit' && !active)) return;
     resetFeedback();
     setBusy(true);
     try {
       const data = active ? await adminJobs.update(active.id, toFields(editor)) : await adminJobs.create(toFields(editor));
-      setActive(data); setEditor(toEditor(data)); setMode('preview');
-      setNotice(active ? 'Changes saved.' : 'Draft saved. It is not visible on Careers.');
-      setRefreshCount((n) => n + 1);
+      router.replace(detailHref(data.id, 'preview', active ? 'changes' : 'draft'));
     } catch (err) {
       setAlert(err instanceof Error ? err.message : 'Could not save the vacancy.');
     } finally { setBusy(false); }
@@ -171,7 +187,7 @@ export default function AdminJobsPage() {
   const count = (name: string) => counts[name.toLowerCase() as keyof JobStatusCounts];
 
   return <div className="space-y-6">
-    <header className="relative isolate overflow-hidden rounded-xl bg-[#0b2146] px-5 py-5 text-white shadow-sm sm:px-6 sm:py-6">
+    {isList ? <header className="relative isolate overflow-hidden rounded-xl bg-[#0b2146] px-5 py-5 text-white shadow-sm sm:px-6 sm:py-6">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,#2356a3,transparent_68%)]" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-24 -z-10 h-72 w-72 rounded-full border border-white/15 shadow-[0_0_0_36px_rgba(255,255,255,0.04),0_0_0_72px_rgba(255,255,255,0.025)]" />
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -182,12 +198,14 @@ export default function AdminJobsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/careers" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">Careers page <ArrowUpRight size={15} aria-hidden="true" /></Link>
-          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#0b2146] shadow-sm hover:bg-blue-50 disabled:opacity-50" disabled={busy || mode === 'edit'} onClick={newDraft}><Plus size={17} aria-hidden="true" /> Create Job</button>
+          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#0b2146] shadow-sm hover:bg-blue-50 disabled:opacity-50" disabled={busy} onClick={newDraft}><Plus size={17} aria-hidden="true" /> Create Job</button>
         </div>
       </div>
-    </header>
-
-    {mode !== 'edit' && <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Posting status shortcuts">
+    </header> : <PageHeader title={view==='new'?'Create Job':view==='edit'?'Edit Job':'Job Preview'}
+      subtitle={active?.title ?? (isEditor?'Manage the vacancy details and application requirements.':'Review the vacancy and recruitment pipeline.')}
+      breadcrumbs={[{label:'Admin',href:'/admin/dashboard'},{label:'Job Postings',href:listHref},{label:view==='new'?'Create Job':view==='edit'?'Edit Job':'Preview'}]}
+      actions={<Link href={listHref} className={outline}>Back to jobs</Link>}/>}
+    {isList && <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Posting status shortcuts">
       {filters.map(({ name, label, icon: Icon, tone }) => <button key={name} type="button" aria-pressed={filter === name}
         onClick={() => setStatusFilter(name)} className={`rounded-xl border bg-white p-3.5 text-left transition hover:border-blue-400 ${filter === name ? 'border-blue-500 ring-1 ring-blue-500' : 'border-brandBorder'}`}>
         <span className={`mb-2 inline-flex rounded-lg p-2 ${tone}`}><Icon size={17} aria-hidden="true" /></span>
@@ -199,8 +217,10 @@ export default function AdminJobsPage() {
     {alert && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{alert}</p>}
     {notice && <p role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
 
-    {mode === 'edit' && <section className="rounded-2xl border border-brandBorder bg-white p-5 shadow-sm sm:p-7" aria-labelledby="editor-title">
-      <div className="mb-6 border-b border-brandBorder pb-4"><p className="text-xs font-bold uppercase tracking-wider text-primary">{active ? 'Editor' : 'Private draft'}</p><h2 id="editor-title" className="mt-1 text-2xl font-bold text-navy-950">{active ? 'Edit vacancy' : 'Create a job draft'}</h2><p className="mt-1 text-sm text-slate-600">Fill in the role details and review the preview before publishing.</p><a href="#vacancy-list" className="mt-3 inline-block text-sm font-semibold text-primary underline underline-offset-4">View existing job postings</a></div>
+    {!isList && detailLoading && <p role="status" className="portal-surface p-5 text-sm">Loading vacancy…</p>}
+    {!isList && !detailLoading && jobId && !active && <button type="button" className={outline} onClick={()=>setDetailRevision(v=>v+1)}>Retry loading job</button>}
+    {isEditor && !detailLoading && (view==='new' || active) && <section className="rounded-2xl border border-brandBorder bg-white p-5 shadow-sm sm:p-7" aria-labelledby="editor-title">
+      <div className="mb-6 border-b border-brandBorder pb-4"><p className="text-xs font-bold uppercase tracking-wider text-primary">{active ? 'Editor' : 'Private draft'}</p><h2 id="editor-title" className="mt-1 text-2xl font-bold text-navy-950">{active ? 'Edit vacancy' : 'Create a job draft'}</h2><p className="mt-1 text-sm text-slate-600">Fill in the role details and review the preview before publishing.</p></div>
       <form className="space-y-6" onSubmit={save}>
         <fieldset className="grid min-w-0 gap-4 rounded-2xl border border-brandBorder bg-slate-50/60 p-4 md:grid-cols-2 sm:p-5">
           <legend className="px-2 text-sm font-bold text-navy-950">01 · Role details</legend>
@@ -263,13 +283,13 @@ export default function AdminJobsPage() {
         </fieldset>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-brandBorder pt-4">
           <button className={primary} type="submit" disabled={busy || !editor.department}>{busy ? 'Saving…' : active ? 'Save changes' : 'Save draft'}</button>
-          <button type="button" className={outline} disabled={busy} onClick={() => setMode(active ? 'preview' : 'closed')}>Cancel</button>
+          <button type="button" className={outline} disabled={busy} onClick={backToList}>Cancel</button>
         </div>
       </form>
     </section>}
 
-    <section id="vacancy-list" className="scroll-mt-24 overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-sm" aria-label="Vacancy list">
-      <div className="px-5 pt-5"><h2 ref={listHeading} tabIndex={-1} className="text-lg font-bold text-navy-950">Vacancy list</h2><p className="mt-0.5 text-sm text-slate-600">{mode === 'edit' ? 'Your existing postings stay visible here. Save or cancel the form before opening another job.' : 'Find a posting or open it to manage its visibility.'}</p></div>
+    {isList && <section id="vacancy-list" className="scroll-mt-24 overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-sm" aria-label="Vacancy list">
+      <div className="px-5 pt-5"><h2 ref={listHeading} tabIndex={-1} className="text-lg font-bold text-navy-950">Vacancy list</h2><p className="mt-0.5 text-sm text-slate-600">Find a posting or open it to manage its visibility.</p></div>
       <div className="border-b border-brandBorder px-5 pt-4 pb-3">
         <p id="job-status-filter-label" className="mb-2 text-sm font-semibold text-navy-950">Job status</p>
         <div role="group" aria-labelledby="job-status-filter-label" className="flex flex-wrap gap-2">
@@ -319,7 +339,7 @@ export default function AdminJobsPage() {
         <span className="rounded-2xl bg-blue-50 p-4 text-blue-700"><Briefcase size={24} aria-hidden="true" /></span>
         <h3 className="mt-4 text-lg font-bold text-navy-950">{counts.all ? 'No matching jobs' : 'No job postings yet'}</h3>
         <p className="mt-1 max-w-sm text-sm text-slate-600">{counts.all ? 'Clear the filters or try a different search.' : 'Start with a private draft. Candidates won’t see it until you publish.'}</p>
-        {counts.all ? <button type="button" className={`${outline} mt-5`} onClick={clearFilters}>Clear filters</button> : <button type="button" className={`${primary} mt-5`} onClick={newDraft} disabled={busy || mode === 'edit'}>Create first job</button>}
+        {counts.all ? <button type="button" className={`${outline} mt-5`} onClick={clearFilters}>Clear filters</button> : <button type="button" className={`${primary} mt-5`} onClick={newDraft} disabled={busy}>Create first job</button>}
       </div>}
       {listState === 'ready' && jobs.length > 0 && <div className="overflow-x-auto">
         <table className="w-full md:min-w-[660px] text-left text-sm">
@@ -333,16 +353,16 @@ export default function AdminJobsPage() {
             <td className="p-3 font-semibold"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs ring-1 ring-inset ${statusStyles[displayStatus(job)]}`}>{displayStatus(job)}</span>{job.isFeatured && <div className="text-xs text-slate-600">Featured</div>}</td>
             <td className="p-3 md:whitespace-nowrap"><span className="md:hidden">Deadline: </span>{job.deadline ?? 'None'}</td>
             <td className="col-span-2 p-2 md:p-3"><div className="flex flex-wrap gap-2">
-              <button type="button" className={outline} disabled={busy || mode === 'edit'} onClick={() => void open(job, 'preview')} aria-label={`Preview ${job.title}`}>Preview</button>
-              <button type="button" className={outline} disabled={busy || mode === 'edit'} onClick={() => void open(job, 'edit')} aria-label={`Edit ${job.title}`}>Edit</button>
+              <Link className={outline} href={detailHref(job.id,'preview')} aria-label={`Preview ${job.title}`}>Preview</Link>
+              <Link className={outline} href={detailHref(job.id,'edit')} aria-label={`Edit ${job.title}`}>Edit</Link>
             </div></td>
           </tr>)}</tbody>
         </table>
       </div>}
       {listState === 'ready' && <AdminPager data={pagination} loading={false} label="job postings" onPage={setPage} />}
-    </section>
+    </section>}
 
-    {mode === 'preview' && active && <section className="rounded-2xl border border-brandBorder bg-white p-5 shadow-sm sm:p-7" aria-labelledby="preview-title">
+    {view === 'preview' && !detailLoading && active && <section className="rounded-2xl border border-brandBorder bg-white p-5 shadow-sm sm:p-7" aria-labelledby="preview-title">
       <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-2">
           <p className="mr-1 text-xs font-bold uppercase tracking-wider text-primary">Admin preview</p>
@@ -370,7 +390,7 @@ export default function AdminJobsPage() {
       <div className="mt-5 flex flex-wrap gap-2">
         {active.status !== 'open' && <button type="button" className={primary} disabled={busy} onClick={() => void visibility('publish')}>{active.status === 'closed' ? 'Reopen and publish' : 'Publish job'}</button>}
         {active.status === 'open' && <button type="button" className={outline} disabled={busy} onClick={() => void visibility('close')}>Close job</button>}
-        <button type="button" className={outline} disabled={busy} onClick={() => setMode('edit')}>Edit vacancy</button>
+        <button type="button" className={outline} disabled={busy} onClick={() => router.push(detailHref(active.id,'edit'))}>Edit vacancy</button>
         {active.status === 'open' && !active.isExpired && <Link className={outline} href={`/jobs/${encodeURIComponent(active.id)}`} target="_blank" rel="noopener">Open public listing</Link>}
         <button type="button" className={outline} onClick={backToList}>Back to list</button>
       </div>

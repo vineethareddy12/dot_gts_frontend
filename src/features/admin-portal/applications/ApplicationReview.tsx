@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { EmploymentHistorySummary, displayNotice, displaySalary } from '@/features/applicant-portal/applications/EmploymentHistory';
 import { documentLabels, profileRequirementLabels } from '@/features/applicant-portal/applications/applicationRequirements';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Download, FileText, LockKeyhole } from 'lucide-react';
+import { Download, Eye, FileText, LockKeyhole } from 'lucide-react';
 import { ApiError } from '@/services/api/apiClient';
 import { Badge, Button, Card, Modal } from '@/components/ui';
 import { AdminPager, emptyPage } from '../components/AdminPager';
@@ -41,6 +41,7 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
   const [historyRevision, setHistoryRevision] = useState(0);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState('');
+  const [previewFile, setPreviewFile] = useState<SubmittedDocument | null>(null);
   const downloads = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -183,8 +184,12 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
                     <p className="text-xs text-slate-600">{documentLabels[file.kind]} · {Math.max(1, Math.round(file.sizeBytes / 1024))} KB</p>
                   </div>
                 </div>
-                <Button type="button" size="sm" variant="outline" loading={downloading === file.id} disabled={Boolean(downloading)}
-                  aria-label={'Download ' + file.fileName} leftIcon={<Download aria-hidden="true" className="h-4 w-4" />} onClick={() => void download(file)}>Download</Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="outline" aria-label={'Preview ' + file.fileName}
+                    leftIcon={<Eye aria-hidden="true" className="h-4 w-4" />} onClick={() => setPreviewFile(file)}>Preview</Button>
+                  <Button type="button" size="sm" variant="outline" loading={downloading === file.id} disabled={Boolean(downloading)}
+                    aria-label={'Download ' + file.fileName} leftIcon={<Download aria-hidden="true" className="h-4 w-4" />} onClick={() => void download(file)}>Download</Button>
+                </div>
               </li>)}
             </ul> : <p className="text-sm text-slate-600">No documents were submitted.</p>}
           </section>
@@ -192,6 +197,7 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
         {tab === 'notes' && <InternalNotes id={id} />}
         {tab === 'history' && <StatusHistory id={id} revision={historyRevision} />}
       </>}
+      {previewFile && <AdminDocumentPreview key={previewFile.id} applicationId={id} file={previewFile} onClose={()=>setPreviewFile(null)}/> }
       <Modal open={Boolean(confirm)} onClose={() => { if (!saving) setConfirm(null); }} size="sm"
         title={confirm ? statusAction[confirm] || 'Update application' : 'Update application'}
         description={confirm === 'REJECTED' || confirm === 'SHORTLISTED'
@@ -206,6 +212,62 @@ export default function ApplicationReview({ id, onClose, onStatusChange }: {
       </Modal>
     </section>
   </Card>;
+}
+
+// Preview only the three supported document formats, over the same authenticated
+// attachment endpoint. Never expose the file URL or bearer token to another origin.
+function AdminDocumentPreview({applicationId,file,onClose}:{applicationId:string;file:SubmittedDocument;onClose:()=>void}){
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [source,setSource]=useState<{url:string;mime:string}|null>(null);
+  const [error,setError]=useState('');
+  const [revision,setRevision]=useState(0);
+  useEffect(()=>{
+    const el=dialog.current;if(!el)return;
+    const opener=document.activeElement as HTMLElement|null;
+    el.showModal();
+    return()=>{el.close();if(opener?.isConnected)opener.focus({preventScroll:true});};
+  },[]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    let objectUrl:string|undefined;
+    setSource(null);setError('');
+    void (async()=>{
+      try{
+        const mime=file.mimeType.toLowerCase();
+        if(!['application/pdf','image/png','image/jpeg'].includes(mime)){
+          throw new Error('This file type cannot be previewed. Use Download instead.');
+        }
+        const contents=await adminApplications.download(applicationId,file.id,controller.signal);
+        if(controller.signal.aborted)return;
+        if(!contents.size || contents.type.toLowerCase().split(';')[0]!==mime)throw new Error('The file format could not be verified. Use Download instead.');
+        const bytes=new Uint8Array(await contents.slice(0,8).arrayBuffer());
+        if(controller.signal.aborted)return;
+        const signatureOk=mime==='application/pdf'?String.fromCharCode(...bytes.slice(0,5))==='%PDF-':
+          mime==='image/png'?[137,80,78,71,13,10,26,10].every((byte,index)=>bytes[index]===byte):
+          bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+        if(!signatureOk)throw new Error('The file format could not be verified. Use Download instead.');
+        objectUrl=URL.createObjectURL(new Blob([contents],{type:mime}));
+        setSource({url:objectUrl,mime});
+      }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Could not preview this document.');}
+    })();
+    return()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
+  },[applicationId,file.id,file.mimeType,revision]);
+  return <dialog ref={dialog} aria-labelledby="admin-document-preview-title" onCancel={e=>{e.preventDefault();onClose();}} className="m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-5xl overflow-hidden rounded-xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-900/60">
+    <div className="flex max-h-[92dvh] flex-col">
+      <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b bg-slate-50 px-4 py-4 sm:px-6">
+        <div className="min-w-0 flex-1"><p className="flex items-center gap-1 text-xs font-medium text-blue-700"><LockKeyhole size={14}/> Private document preview</p><h2 id="admin-document-preview-title" className="mt-1 break-all text-lg font-semibold">{file.fileName}</h2><p className="mt-1 text-xs text-slate-600">Only visible to authorized recruitment staff.</p></div>
+        <Button type="button" size="sm" variant="outline" onClick={onClose}>Close preview</Button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+        {error ? <div role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800">{error} <button type="button" className="font-semibold underline" onClick={()=>setRevision(n=>n+1)}>Retry</button></div> :
+          !source ? <p role="status" className="p-8 text-center text-sm text-slate-600">Loading private document…</p> :
+          source.mime==='application/pdf' ? <iframe title={'PDF preview: '+file.fileName} src={source.url} className="h-[70dvh] min-h-64 w-full rounded-lg border border-slate-200" referrerPolicy="no-referrer"/> :
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={source.url} alt={'Preview: '+file.fileName} className="mx-auto max-h-[70dvh] max-w-full object-contain"/>}
+      </div>
+      <p className="shrink-0 border-t px-4 py-3 text-xs text-slate-500">If preview is not supported by your browser, close it and choose Download.</p>
+    </div>
+  </dialog>;
 }
 
 function useReviewPage<T>(
