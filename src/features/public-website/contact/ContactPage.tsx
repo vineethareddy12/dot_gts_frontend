@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState,useRef } from 'react';
 import {
   Mail,
   MapPin,
@@ -18,15 +18,17 @@ import {
   PhoneCall,
   RotateCcw
 } from 'lucide-react';
-import {
-  COMPANY_INFO
-} from '../../../constants/companyInfo';
+import {usePublicContent} from '../content/PublicContent';
 import { COMPANY_AUTHENTIC_IMAGES } from '../../../data/companyGalleryData';
-import { sendContactEmail, validateContactForm, CONTACT_RECIPIENT_EMAIL, ContactValidationErrors } from './services/contactService';
+import { submitContactEnquiry, validateContactForm, ContactValidationErrors } from './services/contactService';
 import PageSEO from '../../../components/common/PageSEO';
 import ScrollReveal from '../../../components/motion/ScrollReveal';
 
 export default function ContactPage() {
+  const {company:COMPANY_INFO}=usePublicContent();
+  const request=useRef<{payload:string;id:string}|null>(null);
+  const [reference,setReference]=useState("");
+  const [website,setWebsite]=useState("");
   const entranceImg = COMPANY_AUTHENTIC_IMAGES.contactEntrance;
   const entranceSrc = entranceImg.src?.src || entranceImg.src;
 
@@ -59,19 +61,22 @@ export default function ContactPage() {
     setIsSubmitting(true);
 
     try {
-      await sendContactEmail(formData);
+      const payload=JSON.stringify(formData);
+      if(request.current?.payload!==payload)request.current={payload,id:crypto.randomUUID()};
+      const result=await submitContactEnquiry(formData,request.current.id,website);setReference(result.reference);
       setIsSubmitting(false);
       setIsSuccess(true);
     } catch (err) {
       console.error('Failed to send contact enquiry:', err);
       setIsSubmitting(false);
       setErrors({
-        form: `Unable to send message right now. Please verify your connection or email us directly at ${CONTACT_RECIPIENT_EMAIL}.`
+        form: err instanceof Error ? err.message : `Unable to save your enquiry. You can contact us directly at ${COMPANY_INFO.email}.`
       });
     }
   };
 
   const handleResetForm = () => {
+    request.current=null;setReference("");setWebsite("");
     setFormData({
       name: '',
       email: '',
@@ -303,7 +308,7 @@ export default function ContactPage() {
                       Send a Direct Message
                     </h2>
                     <p className="text-xs sm:text-sm text-brandText-secondary mt-1">
-                      Submissions are routed directly to <strong className="text-brandText-primary">{CONTACT_RECIPIENT_EMAIL}</strong> in the background.
+                      Your enquiry is securely saved for review by our team. For a direct email, contact <strong className="text-brandText-primary">{COMPANY_INFO.email}</strong>.
                     </p>
                   </div>
 
@@ -314,10 +319,10 @@ export default function ContactPage() {
                           <CheckCircle2 className="w-9 h-9" />
                         </div>
                         <h3 className="text-2xl font-extrabold text-emerald-950">
-                          Message Dispatched Successfully!
+                          Enquiry Submitted Successfully!
                         </h3>
                         <p className="text-xs sm:text-sm text-emerald-800 max-w-md mx-auto leading-relaxed">
-                          Thank you for contacting GTSInfo. Your enquiry has been delivered directly to our corporate inbox at <strong className="underline">{CONTACT_RECIPIENT_EMAIL}</strong>. Our team will review and reply promptly.
+                          Thank you for contacting GTSInfo. Your enquiry has been saved for our team to review. Reference: <strong className="break-all">{reference}</strong>.
                         </p>
                         <div className="pt-4">
                           <button
@@ -332,6 +337,7 @@ export default function ContactPage() {
                       </div>
                     ) : (
                       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                        <div aria-hidden="true" className="hidden"><label>Website<input tabIndex={-1} autoComplete="off" value={website} onChange={e=>setWebsite(e.target.value)}/></label></div>
 
                         {/* Full Name */}
                         <div>

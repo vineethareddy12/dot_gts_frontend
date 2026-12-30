@@ -13,11 +13,12 @@ import {
 import WorkplaceGallery from './components/WorkplaceGallery';
 import ContactCTA from '../home/components/ContactCTA';
 import PageSEO from '../../../components/common/PageSEO';
-import { COMPANY_INFO } from '../../../constants/companyInfo';
+import {usePublicContent} from '../content/PublicContent';
 import { COMPANY_AUTHENTIC_IMAGES } from '../../../data/companyGalleryData';
 import ScrollReveal from '../../../components/motion/ScrollReveal';
 
 export default function AboutPage() {
+  const {company:COMPANY_INFO}=usePublicContent();
   const collaborationImg = COMPANY_AUTHENTIC_IMAGES.aboutCollaboration;
   const [meetingModalOpen, setMeetingModalOpen] = useState(false);
   const collaborationSrc = collaborationImg.src?.src || collaborationImg.src;
@@ -85,18 +86,13 @@ export default function AboutPage() {
 
               <ScrollReveal variant="fade-up" delay={100}>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-brandText-primary leading-tight">
-                  Rooted in Engineering Rigor and Technological Discipline.
+                  {COMPANY_INFO.overviewTitle}
                 </h2>
               </ScrollReveal>
 
               <ScrollReveal variant="fade-up" delay={200}>
                 <div className="space-y-3 text-sm sm:text-base text-brandText-secondary leading-relaxed">
-                  <p>
-                    Established in Bengaluru, India&apos;s premier technology capital, GTSInfo is a specialized software services company focused on solving core enterprise engineering challenges.
-                  </p>
-                  <p>
-                    Our multidisciplinary engineers collaborate across modern software architecture, scalable API layers, distributed databases, and automated testing to ensure business software remains stable, scalable, and secure.
-                  </p>
+                  {COMPANY_INFO.overviewParagraphs.map((p,i)=><p key={i}>{p}</p>)}
                 </div>
               </ScrollReveal>
 

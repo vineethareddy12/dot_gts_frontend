@@ -140,6 +140,9 @@ export function AdminNavbar() {
               <ClipboardList className="h-4 w-4" aria-hidden="true" />
               <span>Applications</span>
             </Link>
+
+            {(user?.role==='SUPER_ADMIN'||user?.role==='HR_MANAGER')&&<Link href="/admin/enquiries" aria-current={pathname.startsWith('/admin/enquiries')?'page':undefined} className={"flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold "+(pathname.startsWith('/admin/enquiries')?'bg-softblue-100 text-primary':'text-brandText-secondary hover:bg-slate-100')}>Enquiries</Link>}
+            {user?.role==='SUPER_ADMIN'&&<Link href="/admin/content" aria-current={pathname.startsWith('/admin/content')?'page':undefined} className={"flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold "+(pathname.startsWith('/admin/content')?'bg-softblue-100 text-primary':'text-brandText-secondary hover:bg-slate-100')}>Website Content</Link>}
           </nav>
         </div>
 

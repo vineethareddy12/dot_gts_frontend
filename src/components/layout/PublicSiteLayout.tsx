@@ -1,4 +1,5 @@
 import React, { ReactNode } from 'react';
+import {PublicContentProvider} from '@/features/public-website/content/PublicContent';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import ScrollProgress from '../motion/ScrollProgress';
@@ -10,7 +11,7 @@ export interface PublicSiteLayoutProps {
 
 export default function PublicSiteLayout({ children }: PublicSiteLayoutProps) {
   return (
-    <div className="min-h-screen flex flex-col bg-white text-brandText-primary font-sans antialiased selection:bg-primary selection:text-white">
+    <PublicContentProvider><div className="min-h-screen flex flex-col bg-white text-brandText-primary font-sans antialiased selection:bg-primary selection:text-white">
       {/* Route & Hash Scroll Position Manager */}
       <ScrollToTopAndHash />
 
@@ -27,6 +28,6 @@ export default function PublicSiteLayout({ children }: PublicSiteLayoutProps) {
 
       {/* Global Corporate Footer */}
       <Footer />
-    </div>
+    </div></PublicContentProvider>
   );
 }

@@ -58,58 +58,10 @@ export function validateContactForm(data: ContactFormData): ContactValidationErr
 /**
  * Sends enquiry directly to recipient email in the background via direct HTTP API
  */
-export async function sendContactEmail({ name, email, phone, subject, message }: ContactFormData): Promise<{
-  success: boolean;
-  message?: string;
-  activationNotice?: string;
-}> {
-  const recipient = CONTACT_RECIPIENT_EMAIL.trim();
-
-  const payload = {
-    name: name.trim(),
-    email: email.trim(),
-    phone: phone && phone.trim() ? phone.trim() : 'Not provided',
-    subject: subject.trim(),
-    message: message.trim(),
-    _subject: `New Enquiry from ${name.trim()} - GTSInfo`,
-    _replyto: email.trim(),
-    _template: 'table',
-    _captcha: 'false',
-  };
-
-  try {
-    const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(recipient)}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const result = await response.json();
-
-    // Check if FormSubmit requires initial one-time mailbox activation
-    if (result && typeof result.message === 'string' && result.message.toLowerCase().includes('activation')) {
-      return {
-        success: true,
-        activationNotice:
-          `An activation link was dispatched to ${recipient}. Please click it once to activate direct mailbox forwarding.`,
-      };
-    }
-
-    if (result && (result.success === 'true' || result.success === true)) {
-      return { success: true };
-    }
-
-    // Even if result format varies, consider successful if HTTP 200
-    if (response.ok) {
-      return { success: true };
-    }
-
-    throw new Error(result.message || 'Failed to dispatch message.');
-  } catch (error) {
-    console.error('Contact form submission error:', error);
-    throw error;
-  }
+export async function submitContactEnquiry(data: ContactFormData,requestId:string,website:string=""): Promise<{success:boolean;reference:string}> {
+  const api=(process.env.NEXT_PUBLIC_API_URL||'/api/v1').replace(/\/+$/,'');
+  const response=await fetch(api+'/public/contact',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({...data,phone:data.phone??'',requestId,website})});
+  const result=await response.json().catch(()=>null);
+  if(!response.ok||result?.success!==true||typeof result.reference!=='string')throw new Error(result?.message||'Could not save enquiry.');
+  return result;
 }

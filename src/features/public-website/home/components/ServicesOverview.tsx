@@ -11,7 +11,7 @@ import {
   Layers,
   ChevronRight
 } from 'lucide-react';
-import { SERVICES_DATA } from '../../../../data/servicesData';
+import {usePublicContent} from '../../content/PublicContent';
 import ScrollReveal from '../../../../components/motion/ScrollReveal';
 
 export default function ServicesOverview() {
@@ -24,7 +24,8 @@ export default function ServicesOverview() {
     ShieldCheck,
   };
 
-  const capabilities = SERVICES_DATA.slice(0, 4);
+  const {catalog,loading,error}=usePublicContent();
+  const capabilities=catalog.data.slice(0,4);
 
   return (
     <section id="capabilities" className="py-24 lg:py-32 bg-softblue-50/80 text-brandText-primary relative border-t border-brandBorder overflow-hidden scroll-mt-24">
@@ -59,6 +60,7 @@ export default function ServicesOverview() {
 
         {/* Asymmetric Capabilities Grid with Oversized Numerals */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 mb-12">
+          {loading&&<p role="status">Loading services…</p>}{error&&<p role="alert">Services are temporarily unavailable.</p>}
           {capabilities.map((item, idx) => {
             const Icon = iconMap[item.iconName] || Code2;
             const isHovered = activeTab === idx;

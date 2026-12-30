@@ -13,7 +13,7 @@ import {
   Layers, 
   Activity 
 } from 'lucide-react';
-import { SERVICES_DATA } from '../../../data/servicesData';
+import {useSiteServices,serviceImageUrl} from '../content/PublicContent';
 import { COMPANY_AUTHENTIC_IMAGES } from '../../../data/companyGalleryData';
 import ContactCTA from '../home/components/ContactCTA';
 import PageSEO from '../../../components/common/PageSEO';
@@ -29,10 +29,13 @@ const iconMap: Record<string, any> = {
 
 export default function ServicesPage() {
   const [activeCategory, setActiveCategory] = useState('All');
+  const [page,setPage]=useState(1);
+  const {data:catalog,loading,error,retry}=useSiteServices(page,activeCategory);
+  const SERVICES_DATA=catalog.data;
   const bannerImg = COMPANY_AUTHENTIC_IMAGES.servicesArchitecture;
   const bannerSrc = bannerImg.src?.src || bannerImg.src;
 
-  const categories = ['All', ...Array.from(new Set(SERVICES_DATA.map(s => s.category)))];
+  const categories = ['All', ...catalog.categories];
 
   const servicesSchema = {
     "@context": "https://schema.org",
@@ -59,9 +62,7 @@ export default function ServicesPage() {
     }
   };
 
-  const filteredServices = activeCategory === 'All'
-    ? SERVICES_DATA
-    : SERVICES_DATA.filter(s => s.category === activeCategory);
+  const filteredServices=SERVICES_DATA;
 
   return (
     <div className="w-full overflow-hidden">
@@ -156,7 +157,7 @@ export default function ServicesPage() {
               {categories.map((cat) => (
                 <button
                   key={cat}
-                  onClick={() => setActiveCategory(cat)}
+                  onClick={() => {setActiveCategory(cat);setPage(1);}}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
                     activeCategory === cat
                       ? 'bg-primary text-white shadow-sm'
@@ -171,6 +172,7 @@ export default function ServicesPage() {
 
           {/* 4. Alternating Service Storytelling Sections */}
           <div className="space-y-20 lg:space-y-28">
+            {loading&&<p role="status">Loading published services…</p>}{error&&<p role="alert">Services could not load. <button className="underline" onClick={retry}>Retry</button></p>}{!loading&&!error&&!filteredServices.length&&<p>No published services match.</p>}
             {filteredServices.map((service, index) => {
               const Icon = iconMap[service.iconName] || Code2;
               const isEven = index % 2 === 0;
@@ -243,6 +245,7 @@ export default function ServicesPage() {
 
                       {/* Column 2: Distinctive Technical Visualization Card */}
                       <div className={`lg:col-span-6 ${isEven ? 'lg:order-2' : 'lg:order-1'}`}>
+                        {service.hasImage&&<img src={serviceImageUrl(service.id)} alt={service.title} className="mb-4 h-64 w-full rounded-2xl object-cover" loading="lazy"/>}
                         <div className="rounded-3xl p-7 sm:p-9 bg-navy-950 text-white border border-navy-800 shadow-card relative overflow-hidden">
                           {/* Ambient glow inside card */}
                           <div className="absolute top-0 right-0 w-64 h-64 bg-primary/20 rounded-full blur-3xl pointer-events-none" />
@@ -287,7 +290,7 @@ export default function ServicesPage() {
               );
             })}
           </div>
-
+          <nav className="mt-8 flex flex-wrap items-center justify-center gap-4" aria-label="Service pages"><button className="rounded-lg border px-4 py-2" disabled={loading||page<=1} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page} of {catalog.pagination.totalPages||1}</span><button className="rounded-lg border px-4 py-2" disabled={loading||page>=catalog.pagination.totalPages} onClick={()=>setPage(p=>p+1)}>Next</button></nav>
         </div>
       </section>
 

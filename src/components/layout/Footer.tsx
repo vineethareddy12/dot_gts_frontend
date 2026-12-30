@@ -1,11 +1,14 @@
+'use client';
 import React from 'react';
 import Link from 'next/link';
 import { Mail, MapPin, ArrowRight, Globe, ExternalLink } from 'lucide-react';
 import Logo from '../common/Logo';
-import { COMPANY_INFO, NAV_LINKS } from '../../constants/companyInfo';
-import { SERVICES_DATA } from '../../data/servicesData';
+import { NAV_LINKS } from '../../constants/companyInfo';
+import {usePublicContent} from '@/features/public-website/content/PublicContent';
+
 
 export default function Footer() {
+  const {company:COMPANY_INFO,catalog}=usePublicContent();
   const currentYear = new Date().getFullYear();
   const mapsUrl = COMPANY_INFO.mapsUrl;
 
@@ -87,7 +90,7 @@ export default function Footer() {
               Services
             </h3>
             <ul className="space-y-2.5 text-xs text-slate-300 font-medium">
-              {SERVICES_DATA.slice(0, 4).map((service) => (
+              {catalog.data.slice(0, 4).map((service) => (
                 <li key={service.id}>
                   <Link
                     href={`/services#${service.slug}`}
