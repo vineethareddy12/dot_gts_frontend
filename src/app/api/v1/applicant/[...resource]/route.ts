@@ -19,6 +19,7 @@ type Context = { params: Promise<{ resource: string[] }> };
 function candidateResource(method: string, segments: string[]) {
   const [page,id,action] = segments;
   if (segments.length === 1) {
+    if(page==='offers'&&method==='GET')return {path:'/offers',paged:true};
     if (page === 'profile' && ['GET','PATCH'].includes(method)) return { path: '/profile' };
     if (['documents','applications'].includes(page) && ['GET','POST'].includes(method)) {
       return { path: '/' + page, paged: method === 'GET', upload: page === 'documents' && method === 'POST' };

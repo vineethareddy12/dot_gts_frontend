@@ -131,6 +131,7 @@ export function AdminNavbar() {
               <Briefcase className="h-4 w-4" aria-hidden="true" />
               <span>Jobs</span>
             </Link>
+            <Link href="/admin/applicants" aria-current={pathname.startsWith('/admin/applicants')?'page':undefined} className={"flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold "+(pathname.startsWith('/admin/applicants')?'bg-softblue-100 text-primary':'text-brandText-secondary hover:bg-slate-100')}><UserCircle className="h-4 w-4"/><span>Applicants</span></Link>
             <Link
               href="/admin/applications"
               aria-current={pathname.startsWith('/admin/applications') ? 'page' : undefined}

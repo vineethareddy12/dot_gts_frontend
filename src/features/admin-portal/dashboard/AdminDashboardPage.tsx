@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import RecruitmentOverview from './RecruitmentOverview';
 import {
   Users,
   ShieldCheck,
@@ -84,9 +85,9 @@ export default function AdminDashboardPage() {
     },
     {
       id: 'sessions',
-      label: 'Active Sessions',
+      label: 'Active Admin Accounts',
       value: metrics?.activeAdmins,
-      sub: 'Logged in now',
+      sub: 'Enabled accounts',
       icon: ShieldCheck,
       color: 'text-emerald-600 bg-emerald-50',
     },
@@ -131,6 +132,7 @@ export default function AdminDashboardPage() {
         }
       />
 
+      <RecruitmentOverview revision={revision}/>
       {/* Interactive KPI Cards Grid */}
       <div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

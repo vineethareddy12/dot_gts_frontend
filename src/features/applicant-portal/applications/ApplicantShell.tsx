@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, UserRound, Files, BriefcaseBusiness, ClipboardList, Menu, X, ExternalLink, ChevronRight } from 'lucide-react';
+import { LayoutDashboard, UserRound, Files, BriefcaseBusiness, ClipboardList, FileBadge, Menu, X, ExternalLink, ChevronRight } from 'lucide-react';
 import ApplicantLogoutButton from '../auth/ApplicantLogoutButton';
 import { APPLICANT_HOME } from './apply-path';
 
@@ -13,6 +13,7 @@ const navigation = [
   { label: 'My Documents', path: '/documents', icon: Files },
   { label: 'Find Jobs', path: '/jobs', icon: BriefcaseBusiness },
   { label: 'My Applications', path: '/applications', icon: ClipboardList },
+  { label: 'My Offers', path: '/offers', icon: FileBadge },
 ];
 
 export default function ApplicantShell({ children }: { children: ReactNode }) {
