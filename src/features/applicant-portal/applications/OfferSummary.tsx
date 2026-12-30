@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 export interface OfferRecord {
  id:string; version:number; designation:string; joiningDate:string; respondBy:string; annualCtc:number|null;
  fileName:string; sizeBytes:number; state:'DRAFT'|'RELEASED'|'ACCEPTED'|'DECLINED'|'WITHDRAWN';
+ generated?:boolean; revisionReason?:string|null; preparedBy?:string|null; issuedBy?:string|null;
  createdAt:string; releasedAt:string|null; respondedAt:string|null; responseNote:string|null; expired:boolean;
 }
 export const offerStateLabel=(state:string)=>({DRAFT:'Offer draft',RELEASED:'Offer released',ACCEPTED:'Offer accepted',DECLINED:'Offer declined',WITHDRAWN:'Offer withdrawn',EXPIRED:'Offer expired'} as Record<string,string>)[state]??state;
